@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -52,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,6 +106,7 @@ fun NgoTocAppShell(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val activity = LocalContext.current as? Activity
 
     // Nút Back từ Sơ đồ cây hoặc Chi họ quay về màn hình Trợ lý AI
     BackHandler(enabled = uiState.selectedTab != AppTab.CHAT) {
@@ -249,9 +252,16 @@ fun NgoTocAppShell(
             largeTextMode = uiState.largeTextMode,
             isAdminOrElder = uiState.isAdminOrElder,
             knowledgeCount = uiState.knowledgeCount,
+            authState = uiState.authState,
+            isCloudGeminiConnected = uiState.isCloudGeminiConnected,
             onSelectActiveMember = viewModel::selectActiveMember,
             onToggleLargeText = viewModel::toggleLargeTextMode,
             onToggleAdminOrElder = viewModel::toggleAdminOrElder,
+            onGoogleSignIn = { activity?.let(viewModel::signInWithGoogle) },
+            onEmailSignIn = viewModel::signInWithEmail,
+            onEmailRegister = viewModel::registerWithEmail,
+            onSignOut = viewModel::signOutAccount,
+            onSyncCloudSeed = viewModel::syncSeedDataToCloud,
             onQuickPromptAndClose = { prompt ->
                 viewModel.setProfileSheetVisible(false)
                 viewModel.askAiFromOtherTab(prompt)

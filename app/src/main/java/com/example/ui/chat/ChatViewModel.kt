@@ -1,10 +1,15 @@
 package com.example.ui.chat
 
+import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.ai.AiRepository
+import com.example.data.auth.ClanAuthRepository
+import com.example.data.auth.ClanAuthState
+import com.example.data.auth.NoOpClanAuthRepository
 import com.example.data.repository.ClanRepository
+import com.example.data.repository.FirestoreSyncedClanRepository
 import com.example.domain.model.ChatMessage
 import com.example.domain.model.ConfirmWriteState
 import com.example.domain.model.Member
@@ -58,6 +63,7 @@ data class ChatUiState(
     val showProfileSheet: Boolean = false,
     val showAiNoticeBanner: Boolean = true,
     val isCloudGeminiConnected: Boolean = false,
+    val authState: ClanAuthState = ClanAuthState(),
     val isRecording: Boolean = false,
     val recordingAmplitude: Float = 0f,
     val recordingElapsedMillis: Long = 0L,
@@ -69,7 +75,8 @@ class ChatViewModel(
     private val clanRepository: ClanRepository,
     private val aiRepository: AiRepository,
     private val voiceRecorderManager: VoiceRecorder,
-    private val ttsManager: SpeechSynthesizer
+    private val ttsManager: SpeechSynthesizer,
+    private val authRepository: ClanAuthRepository = NoOpClanAuthRepository()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -146,6 +153,25 @@ class ChatViewModel(
         viewModelScope.launch {
             ttsManager.speakingMessageId.collect { speakingId ->
                 _uiState.update { it.copy(speakingMessageId = speakingId) }
+            }
+        }
+
+        viewModelScope.launch {
+            authRepository.authState.collect { auth ->
+                _uiState.update { state ->
+                    state.copy(
+                        authState = auth,
+                        isAdminOrElder = if (auth.isSignedIn) auth.isAdminElder else state.isAdminOrElder
+                    )
+                }
+                val syncedRepo = clanRepository as? FirestoreSyncedClanRepository
+                if (syncedRepo != null) {
+                    if (auth.isSignedIn) {
+                        syncedRepo.startCloudSync(auth.isAdminElder)
+                    } else {
+                        syncedRepo.stopCloudSync()
+                    }
+                }
             }
         }
     }
@@ -653,6 +679,85 @@ class ChatViewModel(
         _uiState.update { it.copy(bannerErrorMessage = null) }
     }
 
+    fun signInWithGoogle(activity: Activity) {
+        viewModelScope.launch {
+            val result = authRepository.signInWithGoogle(activity)
+            result.onSuccess { auth ->
+                _uiState.update {
+                    it.copy(bannerErrorMessage = "Đã đăng nhập tài khoản ${auth.displayName ?: auth.email.orEmpty()}.")
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(bannerErrorMessage = err.localizedMessage ?: "Đăng nhập Google không thành công.")
+                }
+            }
+        }
+    }
+
+    fun signInWithEmail(email: String, password: String) {
+        if (email.isBlank() || password.length < 6) {
+            _uiState.update { it.copy(bannerErrorMessage = "Vui lòng nhập email hợp lệ và mật khẩu tối thiểu 6 ký tự.") }
+            return
+        }
+        viewModelScope.launch {
+            authRepository.signInWithEmailPassword(email, password)
+                .onSuccess { auth ->
+                    _uiState.update { it.copy(bannerErrorMessage = "Đã đăng nhập ${auth.email.orEmpty()}.") }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerErrorMessage = err.localizedMessage ?: "Đăng nhập thất bại.") }
+                }
+        }
+    }
+
+    fun registerWithEmail(email: String, password: String, displayName: String) {
+        if (email.isBlank() || password.length < 6) {
+            _uiState.update { it.copy(bannerErrorMessage = "Vui lòng nhập email hợp lệ và mật khẩu tối thiểu 6 ký tự.") }
+            return
+        }
+        viewModelScope.launch {
+            authRepository.registerWithEmailPassword(email, password, displayName)
+                .onSuccess { auth ->
+                    _uiState.update { it.copy(bannerErrorMessage = "Đã tạo tài khoản ${auth.email.orEmpty()}.") }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerErrorMessage = err.localizedMessage ?: "Đăng ký thất bại.") }
+                }
+        }
+    }
+
+    fun signOutAccount() {
+        viewModelScope.launch {
+            authRepository.signOut()
+            _uiState.update { it.copy(bannerErrorMessage = "Đã đăng xuất tài khoản Cloud.") }
+        }
+    }
+
+    fun syncSeedDataToCloud() {
+        val syncedRepo = clanRepository as? FirestoreSyncedClanRepository
+        if (syncedRepo == null) {
+            _uiState.update { it.copy(bannerErrorMessage = "Chế độ cục bộ chưa kết nối Cloud Firestore.") }
+            return
+        }
+        viewModelScope.launch {
+            val isElder = _uiState.value.authState.isAdminElder
+            syncedRepo.seedCloudIfEmpty(isElder)
+                .onSuccess { count ->
+                    val msg = if (count > 0) {
+                        "Đã đồng bộ $count bản ghi gia phả lên Cloud Firestore."
+                    } else {
+                        "Cloud Firestore đã có dữ liệu và đang đồng bộ tự động."
+                    }
+                    _uiState.update { it.copy(bannerErrorMessage = msg) }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(bannerErrorMessage = err.localizedMessage ?: "Không thể đồng bộ lên Cloud Firestore.")
+                    }
+                }
+        }
+    }
+
     private fun appendAssistantMessage(reply: ChatMessage) {
         _uiState.update { state ->
             state.copy(
@@ -675,6 +780,7 @@ class ChatViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        (clanRepository as? FirestoreSyncedClanRepository)?.stopCloudSync()
         voiceRecorderManager.cancelRecording()
         ttsManager.shutdown()
     }
@@ -683,7 +789,8 @@ class ChatViewModel(
         private val clanRepository: ClanRepository,
         private val aiRepository: AiRepository,
         private val voiceRecorderManager: VoiceRecorder,
-        private val ttsManager: SpeechSynthesizer
+        private val ttsManager: SpeechSynthesizer,
+        private val authRepository: ClanAuthRepository = NoOpClanAuthRepository()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -691,7 +798,8 @@ class ChatViewModel(
                 clanRepository = clanRepository,
                 aiRepository = aiRepository,
                 voiceRecorderManager = voiceRecorderManager,
-                ttsManager = ttsManager
+                ttsManager = ttsManager,
+                authRepository = authRepository
             ) as T
         }
     }

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chính sách quyền riêng tư - Ngô Tộc AI</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; line-height: 1.7; color: #222; background: #fcfaf6; }
+    h1, h2 { color: #7a1c1c; }
+    .box { background: #fff; border: 1px solid #e5d8c5; border-radius: 10px; padding: 16px 20px; margin: 16px 0; }
+  </style>
+</head>
+<body>
+  <h1>Chính sách quyền riêng tư — Ứng dụng Ngô Tộc AI</h1>
+  <p><strong>Cập nhật lần cuối:</strong> 05/12/2026</p>
+  <p>Ứng dụng <strong>Ngô Tộc AI</strong> (Trợ lý Gia phả &amp; Lịch sử Họ Ngô) cam kết bảo vệ quyền riêng tư và dữ liệu nội bộ của các thành viên trong chi họ.</p>
+
+  <div class="box">
+    <h2>1. Dữ liệu chúng tôi thu thập và sử dụng</h2>
+    <ul>
+      <li><strong>Thông tin tài khoản (Firebase Authentication / Google Sign-In):</strong> Họ tên hiển thị, địa chỉ email và mã định danh người dùng (UID) nhằm xác thực thành viên chi họ, phân quyền Ban trị sự / Bô lão và đồng bộ dữ liệu gia phả an toàn.</li>
+      <li><strong>Dữ liệu gia phả &amp; sinh hoạt chi họ (Cloud Firestore):</strong> Họ tên, biệt danh, đời thứ, mối quan hệ gia phả, số điện thoại liên hệ, địa bàn, nghề nghiệp/Mentor, ngày giỗ Âm lịch, lịch trình chúc Tết và yêu cầu Vòng tròn hỗ trợ do chính thành viên hoặc Ban trị sự chi họ nhập vào (luôn có bước xác nhận Human-in-the-Loop).</li>
+      <li><strong>Âm thanh giọng nói (Quyền Micro - <code>RECORD_AUDIO</code>):</strong> Khi người dùng bấm giữ nút Micro (Push-to-Talk), ứng dụng ghi âm đoạn hỏi ngắn định dạng <code>.m4a</code> và gửi trực tiếp tới dịch vụ Gemini AI (thông qua Firebase AI Logic) để hiểu câu hỏi tiếng Việt. Tệp âm thanh tạm trên thiết bị được xóa ngay sau khi xử lý xong và không lưu trữ thành kho ghi âm trên máy chủ.</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h2>2. Tách biệt dữ liệu 2 tầng &amp; Bản quyền tri thức</h2>
+    <ul>
+      <li><strong>Tầng 1 (Kho tri thức công khai):</strong> Bài viết lịch sử, danh nhân, di tích và thông báo từ <a href="https://ngotoc.vn/" target="_blank" rel="noopener">ngotoc.vn</a> (Hội đồng Họ Ngô Việt Nam).</li>
+      <li><strong>Tầng 2 (Dữ liệu nội bộ chi họ):</strong> Tách biệt hoàn toàn khỏi kho công khai; các mục đánh dấu <em>Chỉ Bô lão / Ban trị sự</em> được bảo vệ bằng Firestore Security Rules và chỉ tài khoản có quyền quản trị mới đọc được.</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h2>3. Chia sẻ dữ liệu &amp; Bảo mật</h2>
+    <p>Chúng tôi không bán, không cho thuê và không chia sẻ dữ liệu cá nhân hay dữ liệu gia phả cho bên thứ ba phục vụ quảng cáo. Mọi kết nối tới Firebase Authentication, Cloud Firestore và Firebase AI Logic đều được mã hóa qua HTTPS/TLS và bảo vệ bằng Firebase App Check.</p>
+  </div>
+
+  <div class="box">
+    <h2>4. Quyền của người dùng &amp; Yêu cầu xóa dữ liệu</h2>
+    <p>Thành viên có quyền xem, chỉnh sửa hồ sơ của mình hoặc yêu cầu Ban trị sự chi họ xóa bỏ thông tin cá nhân và tài khoản bất kỳ lúc nào. Mọi yêu cầu hỗ trợ hoặc xóa dữ liệu xin gửi về email quản trị viên chi họ hoặc trực tiếp trong ứng dụng tại mục <em>Hồ sơ &amp; Quản trị Chi họ</em>.</p>
+  </div>
+</body>
+</html>

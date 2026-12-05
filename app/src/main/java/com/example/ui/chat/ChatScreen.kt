@@ -1,6 +1,7 @@
 package com.example.ui.chat
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -78,6 +79,7 @@ fun ChatScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val activity = LocalContext.current as? Activity
 
     LaunchedEffect(uiState.bannerErrorMessage) {
         val err = uiState.bannerErrorMessage
@@ -115,9 +117,16 @@ fun ChatScreen(
             largeTextMode = uiState.largeTextMode,
             isAdminOrElder = uiState.isAdminOrElder,
             knowledgeCount = uiState.knowledgeCount,
+            authState = uiState.authState,
+            isCloudGeminiConnected = uiState.isCloudGeminiConnected,
             onSelectActiveMember = viewModel::selectActiveMember,
             onToggleLargeText = viewModel::toggleLargeTextMode,
             onToggleAdminOrElder = viewModel::toggleAdminOrElder,
+            onGoogleSignIn = { activity?.let(viewModel::signInWithGoogle) },
+            onEmailSignIn = viewModel::signInWithEmail,
+            onEmailRegister = viewModel::registerWithEmail,
+            onSignOut = viewModel::signOutAccount,
+            onSyncCloudSeed = viewModel::syncSeedDataToCloud,
             onQuickPromptAndClose = { prompt ->
                 viewModel.setProfileSheetVisible(false)
                 viewModel.sendTextQuery(prompt)
