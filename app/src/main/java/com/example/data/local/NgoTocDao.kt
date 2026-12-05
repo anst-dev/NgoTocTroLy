@@ -26,7 +26,13 @@ interface NgoTocDao {
     suspend fun insertMembers(members: List<MemberEntity>)
 
     @Query("SELECT * FROM relationships")
+    fun observeRelationships(): Flow<List<RelationshipEntity>>
+
+    @Query("SELECT * FROM relationships")
     suspend fun getAllRelationshipsOnce(): List<RelationshipEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRelationship(relationship: RelationshipEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRelationships(relationships: List<RelationshipEntity>)

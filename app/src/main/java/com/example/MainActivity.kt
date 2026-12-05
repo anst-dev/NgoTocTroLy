@@ -12,7 +12,7 @@ import com.example.data.local.NgoTocDatabase
 import com.example.data.repository.LocalRoomClanRepository
 import com.example.platform.VietnameseTtsManager
 import com.example.platform.VoiceRecorderManager
-import com.example.ui.chat.ChatScreen
+import com.example.ui.NgoTocAppShell
 import com.example.ui.chat.ChatViewModel
 import com.example.ui.theme.NgoTocTheme
 
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val uiState by chatViewModel.uiState.collectAsStateWithLifecycle()
             NgoTocTheme(largeTextMode = uiState.largeTextMode) {
-                ChatScreen(viewModel = chatViewModel)
+                NgoTocAppShell(viewModel = chatViewModel)
             }
         }
     }

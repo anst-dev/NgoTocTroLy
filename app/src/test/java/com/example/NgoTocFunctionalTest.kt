@@ -12,6 +12,7 @@ import com.example.data.repository.LocalRoomClanRepository
 import com.example.domain.model.ConfirmWriteState
 import com.example.domain.model.KnowledgeCategory
 import com.example.domain.model.MemorialInfo
+import com.example.domain.model.RelationType
 import com.example.domain.model.RichCardPayload
 import com.example.domain.model.RsvpStatus
 import com.example.domain.model.SupportStatus
@@ -23,7 +24,9 @@ import com.example.domain.util.VietnameseLunarCalendar
 import com.example.platform.RecordedAudioResult
 import com.example.platform.SpeechSynthesizer
 import com.example.platform.VoiceRecorder
+import com.example.ui.chat.AppTab
 import com.example.ui.chat.ChatViewModel
+import com.example.ui.tree.FamilyTreeLayoutEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -365,6 +368,89 @@ class NgoTocFunctionalTest {
         viewModel.toggleLargeTextMode()
         assertTrue(viewModel.uiState.value.largeTextMode)
     }
+
+    @Test
+    fun `12_familyTreeLayoutEngine_placesAllGenerationsSpousesAndParentChildLinks`() = runTest {
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        val layout = FamilyTreeLayoutEngine.buildLayout(state.allMembers, state.relationships)
+
+        assertEquals(state.allMembers.size, layout.nodes.size)
+        assertEquals(5, layout.generationBands.size) // Đời 1 -> Đời 5
+        assertTrue("Phải có ít nhất 1 liên kết vợ-chồng (Ông Nội - Bà Nội)", layout.spouseLinks.isNotEmpty())
+        assertTrue("Phải có các nhánh nối cha/mẹ -> con", layout.parentChildLinks.size >= 8)
+
+        // Kiểm tra các đời trên luôn có tọa độ Y nhỏ hơn đời dưới
+        val yByGen = layout.generationBands.associate { it.generation to it.yDp }
+        assertTrue(yByGen[1]!! < yByGen[2]!!)
+        assertTrue(yByGen[2]!! < yByGen[3]!!)
+        assertTrue(yByGen[3]!! < yByGen[4]!!)
+        assertTrue(yByGen[4]!! < yByGen[5]!!)
+    }
+
+    @Test
+    fun `13_nonChatVisualUi_directMemberTetSupportCrudAndTabSwitchSync`() = runTest {
+        advanceUntilIdle()
+
+        // Chuyển sang tab Sơ đồ cây & thêm thành viên trực tiếp nối nhánh cha là Anh Minh
+        viewModel.selectTab(AppTab.TREE)
+        assertEquals(AppTab.TREE, viewModel.uiState.value.selectedTab)
+
+        val beforeMembers = viewModel.uiState.value.allMembers.size
+        val beforeRels = viewModel.uiState.value.relationships.size
+        viewModel.addMemberDirectly(
+            fullName = "Ngô Minh Khang",
+            aliasesText = "Bé Khang",
+            generation = 5,
+            phone = "0988776655",
+            location = "Hà Nội",
+            occupation = "Học sinh",
+            isDeceased = false,
+            lunarDay = null,
+            lunarMonth = null,
+            relatedMemberId = "m_anh_minh",
+            relationType = RelationType.FATHER
+        )
+        advanceUntilIdle()
+        assertEquals(beforeMembers + 1, viewModel.uiState.value.allMembers.size)
+        assertEquals(beforeRels + 1, viewModel.uiState.value.relationships.size)
+
+        // Chuyển sang tab Chi họ & tạo trực tiếp lịch Tết + yêu cầu hỗ trợ + bấm RSVP
+        viewModel.selectTab(AppTab.DIRECTORY)
+        assertEquals(AppTab.DIRECTORY, viewModel.uiState.value.selectedTab)
+
+        val beforeTet = viewModel.uiState.value.tetSchedules.size
+        viewModel.createTetScheduleDirectly(
+            title = "Tuyến chúc Tết sáng Mùng 3",
+            startTimeIso = "08:00 • Mùng 3 Tết",
+            stopsText = "Nhà Chú Ba, Nhà Cô Út",
+            leaderName = "Anh Minh"
+        )
+        advanceUntilIdle()
+        assertEquals(beforeTet + 1, viewModel.uiState.value.tetSchedules.size)
+
+        val createdTet = viewModel.uiState.value.tetSchedules.first { it.title == "Tuyến chúc Tết sáng Mùng 3" }
+        viewModel.updateTetRsvpDirect(createdTet.id, RsvpStatus.JOINED)
+        advanceUntilIdle()
+        val updatedTet = viewModel.uiState.value.tetSchedules.first { it.id == createdTet.id }
+        assertTrue(updatedTet.participants.any { it.status == RsvpStatus.JOINED })
+
+        val beforeSupport = viewModel.uiState.value.supportRequests.size
+        viewModel.createSupportRequestDirectly(
+            title = "Quyên góp quỹ khuyến học đầu năm",
+            description = "Trao học bổng cho các cháu đỗ đại học.",
+            visibility = SupportVisibility.ALL_CLAN
+        )
+        advanceUntilIdle()
+        assertEquals(beforeSupport + 1, viewModel.uiState.value.supportRequests.size)
+
+        // Bấm "Hỏi Trợ lý AI về người này" từ Sơ đồ cây -> tự chuyển về tab CHAT và trả thẻ MEMBER_CARD
+        viewModel.askAiFromOtherTab("Tìm Ngô Minh Khang")
+        advanceUntilIdle()
+        assertEquals(AppTab.CHAT, viewModel.uiState.value.selectedTab)
+        val lastCard = viewModel.uiState.value.messages.last().payload as RichCardPayload.MemberProfile
+        assertEquals("Ngô Minh Khang", lastCard.memberWithRelation.member.fullName)
+    }
 }
 
 // --- Test Doubles triển khai đúng Interface sản phẩm ---
@@ -394,7 +480,13 @@ private class InMemoryNgoTocDao : NgoTocDao {
         this.members.value = map.values.toList()
     }
 
+    override fun observeRelationships(): Flow<List<RelationshipEntity>> = relationships
+
     override suspend fun getAllRelationshipsOnce(): List<RelationshipEntity> = relationships.value
+
+    override suspend fun upsertRelationship(relationship: RelationshipEntity) {
+        relationships.value = relationships.value.filterNot { it.id == relationship.id } + relationship
+    }
 
     override suspend fun insertRelationships(relationships: List<RelationshipEntity>) {
         val map = this.relationships.value.associateBy { it.id }.toMutableMap()

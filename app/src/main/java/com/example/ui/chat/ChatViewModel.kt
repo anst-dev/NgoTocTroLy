@@ -8,21 +8,39 @@ import com.example.data.repository.ClanRepository
 import com.example.domain.model.ChatMessage
 import com.example.domain.model.ConfirmWriteState
 import com.example.domain.model.Member
+import com.example.domain.model.MemorialInfo
 import com.example.domain.model.MessageSender
+import com.example.domain.model.NgoTocKnowledge
 import com.example.domain.model.PendingWriteAction
+import com.example.domain.model.RelationType
+import com.example.domain.model.Relationship
 import com.example.domain.model.RichCardPayload
 import com.example.domain.model.RsvpStatus
+import com.example.domain.model.SupportRequest
+import com.example.domain.model.SupportVisibility
+import com.example.domain.model.TetSchedule
+import com.example.domain.model.UpcomingMemorial
+import com.example.domain.util.KinshipResolver
+import com.example.domain.util.VietnameseLunarCalendar
 import com.example.platform.SpeechSynthesizer
 import com.example.platform.VoiceRecorder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+enum class AppTab {
+    CHAT,
+    TREE,
+    DIRECTORY
+}
+
 data class ChatUiState(
+    val selectedTab: AppTab = AppTab.CHAT,
     val messages: List<ChatMessage> = emptyList(),
     val inputText: String = "",
     val isProcessing: Boolean = false,
@@ -31,6 +49,11 @@ data class ChatUiState(
     val isAdminOrElder: Boolean = true,
     val activeMember: Member? = null,
     val allMembers: List<Member> = emptyList(),
+    val relationships: List<Relationship> = emptyList(),
+    val tetSchedules: List<TetSchedule> = emptyList(),
+    val supportRequests: List<SupportRequest> = emptyList(),
+    val knowledgeItems: List<NgoTocKnowledge> = emptyList(),
+    val upcomingMemorials: List<UpcomingMemorial> = emptyList(),
     val knowledgeCount: Int = 0,
     val showProfileSheet: Boolean = false,
     val showAiNoticeBanner: Boolean = true,
@@ -63,24 +86,42 @@ class ChatViewModel(
         }
 
         viewModelScope.launch {
-            clanRepository.membersFlow.collect { members ->
-                _uiState.update { state ->
-                    val livingMembers = members.filter { !it.isDeceased }
-                    val selected = state.activeMember?.let { current ->
-                        members.firstOrNull { it.id == current.id }
-                    } ?: livingMembers.firstOrNull { it.id == "m_anh_minh" }
-                        ?: livingMembers.firstOrNull()
-                    state.copy(
-                        allMembers = members,
-                        activeMember = selected
-                    )
+            combine(
+                clanRepository.membersFlow,
+                clanRepository.relationshipsFlow
+            ) { members, relationships -> members to relationships }
+                .collect { (members, relationships) ->
+                    _uiState.update { state ->
+                        val livingMembers = members.filter { !it.isDeceased }
+                        val selected = state.activeMember?.let { current ->
+                            members.firstOrNull { it.id == current.id }
+                        } ?: livingMembers.firstOrNull { it.id == "m_anh_minh" }
+                            ?: livingMembers.firstOrNull()
+                        state.copy(
+                            allMembers = members,
+                            relationships = relationships,
+                            activeMember = selected,
+                            upcomingMemorials = computeUpcomingMemorials(members, relationships, selected)
+                        )
+                    }
                 }
+        }
+
+        viewModelScope.launch {
+            clanRepository.tetSchedulesFlow.collect { schedules ->
+                _uiState.update { it.copy(tetSchedules = schedules) }
+            }
+        }
+
+        viewModelScope.launch {
+            clanRepository.supportRequestsFlow.collect { requests ->
+                _uiState.update { it.copy(supportRequests = requests) }
             }
         }
 
         viewModelScope.launch {
             clanRepository.knowledgeFlow.collect { items ->
-                _uiState.update { it.copy(knowledgeCount = items.size) }
+                _uiState.update { it.copy(knowledgeItems = items, knowledgeCount = items.size) }
             }
         }
 
@@ -398,8 +439,198 @@ class ChatViewModel(
         }
     }
 
+    fun selectTab(tab: AppTab) {
+        _uiState.update { it.copy(selectedTab = tab) }
+    }
+
+    fun askAiFromOtherTab(query: String) {
+        _uiState.update { it.copy(selectedTab = AppTab.CHAT) }
+        sendTextQuery(query)
+    }
+
     fun selectActiveMember(member: Member) {
-        _uiState.update { it.copy(activeMember = member) }
+        _uiState.update { state ->
+            state.copy(
+                activeMember = member,
+                upcomingMemorials = computeUpcomingMemorials(state.allMembers, state.relationships, member)
+            )
+        }
+    }
+
+    fun updateTetRsvpDirect(scheduleId: String, status: RsvpStatus) {
+        val member = _uiState.value.activeMember ?: return
+        viewModelScope.launch {
+            val updated = clanRepository.updateTetRsvp(
+                scheduleId = scheduleId,
+                memberId = member.id,
+                memberName = member.fullName,
+                status = status
+            ) ?: return@launch
+
+            // Đồng bộ luôn thẻ TET_RSVP_CARD đang mở trong luồng Chat (nếu có)
+            _uiState.update { state ->
+                state.copy(
+                    messages = state.messages.map { msg ->
+                        if (msg.payload is RichCardPayload.TetScheduleCard && msg.payload.schedule.id == scheduleId) {
+                            msg.copy(payload = RichCardPayload.TetScheduleCard(updated))
+                        } else {
+                            msg
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    fun toggleSupportResolvedDirect(requestId: String) {
+        viewModelScope.launch {
+            clanRepository.toggleSupportRequestResolved(requestId) ?: return@launch
+            val refreshed = clanRepository.getSupportRequests(_uiState.value.isAdminOrElder)
+            _uiState.update { state ->
+                state.copy(
+                    messages = state.messages.map { msg ->
+                        if (msg.payload is RichCardPayload.SupportList) {
+                            msg.copy(payload = RichCardPayload.SupportList(refreshed))
+                        } else {
+                            msg
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    fun addMemberDirectly(
+        fullName: String,
+        aliasesText: String,
+        generation: Int,
+        phone: String,
+        location: String,
+        occupation: String,
+        isDeceased: Boolean,
+        lunarDay: Int?,
+        lunarMonth: Int?,
+        relatedMemberId: String?,
+        relationType: RelationType?
+    ) {
+        val cleanName = fullName.trim()
+        if (cleanName.isBlank()) return
+        viewModelScope.launch {
+            val newId = "m_${UUID.randomUUID().toString().take(8)}"
+            val aliases = aliasesText.split(",").map { it.trim() }.filter { it.isNotBlank() }
+            val memorial = if (isDeceased && lunarDay != null && lunarMonth != null) {
+                MemorialInfo(
+                    lunarDay = lunarDay.coerceIn(1, 30),
+                    lunarMonth = lunarMonth.coerceIn(1, 12),
+                    isLeapMonth = false
+                )
+            } else {
+                null
+            }
+            val cleanPhone = phone.trim()
+            val member = Member(
+                id = newId,
+                fullName = cleanName,
+                aliases = aliases,
+                generation = generation.coerceIn(1, 12),
+                isDeceased = isDeceased,
+                phone = cleanPhone,
+                zaloLink = if (cleanPhone.isNotBlank()) "https://zalo.me/$cleanPhone" else "",
+                location = location.trim(),
+                occupation = occupation.trim(),
+                memorialInfo = memorial
+            )
+            clanRepository.upsertMember(member)
+
+            if (!relatedMemberId.isNullOrBlank() && relationType != null) {
+                val rel = Relationship(
+                    id = "r_${UUID.randomUUID().toString().take(8)}",
+                    fromMemberId = newId,
+                    toMemberId = relatedMemberId,
+                    relationType = relationType
+                )
+                clanRepository.upsertRelationship(rel)
+            }
+            _uiState.update { it.copy(bannerErrorMessage = "Đã thêm $cleanName vào sơ đồ gia phả.") }
+        }
+    }
+
+    fun createTetScheduleDirectly(
+        title: String,
+        startTimeIso: String,
+        stopsText: String,
+        leaderName: String
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) return
+        val stops = stopsText.split(",", "\n", "→")
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .ifEmpty { listOf("Từ đường Chi họ Ngô") }
+
+        viewModelScope.launch {
+            clanRepository.createTetSchedule(
+                title = cleanTitle,
+                startTimeIso = startTimeIso.trim().ifBlank { "08:00 • Sáng Mùng 1 Tết" },
+                stops = stops,
+                leaderName = leaderName.trim().ifBlank { _uiState.value.activeMember?.fullName ?: "Trưởng đoàn" }
+            )
+            _uiState.update { it.copy(bannerErrorMessage = "Đã lưu tuyến lịch chúc Tết \"$cleanTitle\".") }
+        }
+    }
+
+    fun createSupportRequestDirectly(
+        title: String,
+        description: String,
+        visibility: SupportVisibility
+    ) {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) return
+        val active = _uiState.value.activeMember
+        viewModelScope.launch {
+            clanRepository.createSupportRequest(
+                title = cleanTitle,
+                description = description.trim().ifBlank { cleanTitle },
+                visibility = visibility,
+                createdBy = active?.id ?: "m_anh_minh",
+                createdByName = active?.fullName ?: "Ngô Đức Minh"
+            )
+            _uiState.update { it.copy(bannerErrorMessage = "Đã đăng yêu cầu Vòng tròn hỗ trợ.") }
+        }
+    }
+
+    private fun computeUpcomingMemorials(
+        members: List<Member>,
+        relationships: List<Relationship>,
+        requester: Member?
+    ): List<UpcomingMemorial> {
+        val today = VietnameseLunarCalendar.todaySolarVietnam()
+        return members
+            .filter { it.isDeceased && it.memorialInfo != null }
+            .map { member ->
+                val info = requireNotNull(member.memorialInfo)
+                val occurrence = VietnameseLunarCalendar.nextMemorialOccurrence(
+                    lunarDay = info.lunarDay,
+                    lunarMonth = info.lunarMonth,
+                    isLeapMonth = info.isLeapMonth,
+                    fromDate = today
+                )
+                val leapSuffix = if (info.isLeapMonth) " (nhuận)" else ""
+                val relation = KinshipResolver.resolveRelation(
+                    requester = requester,
+                    target = member,
+                    allMembers = members,
+                    relationships = relationships
+                )
+                UpcomingMemorial(
+                    member = member,
+                    relationLabel = relation.suggestedAddressing,
+                    lunarDateText = "${info.lunarDay}/${info.lunarMonth}$leapSuffix Âm lịch",
+                    solarDateText = occurrence.solarDate.formatVietnamese(),
+                    daysRemaining = occurrence.daysRemaining
+                )
+            }
+            .sortedBy { it.daysRemaining }
     }
 
     fun toggleLargeTextMode() {

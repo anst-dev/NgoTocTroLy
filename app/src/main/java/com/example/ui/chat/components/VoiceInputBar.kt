@@ -114,7 +114,8 @@ fun VoiceChatBottomBar(
     onPushToTalkPressStart: () -> Unit,
     onPushToTalkRelease: () -> Unit,
     onPushToTalkCancel: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    applyNavigationBarsPadding: Boolean = true
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -122,13 +123,12 @@ fun VoiceChatBottomBar(
         tonalElevation = 4.dp,
         shadowElevation = 6.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(top = 8.dp, bottom = 10.dp)
-        ) {
+        val barModifier = Modifier
+            .fillMaxWidth()
+            .let { if (applyNavigationBarsPadding) it.navigationBarsPadding() else it }
+            .imePadding()
+            .padding(top = 8.dp, bottom = 10.dp)
+        Column(modifier = barModifier) {
             // 4 Quick Action Chips cuộn ngang phía trên ô nhập
             LazyRow(
                 modifier = Modifier

@@ -29,6 +29,7 @@ import java.util.UUID
  */
 interface ClanRepository {
     val membersFlow: Flow<List<Member>>
+    val relationshipsFlow: Flow<List<Relationship>>
     val tetSchedulesFlow: Flow<List<TetSchedule>>
     val supportRequestsFlow: Flow<List<SupportRequest>>
     val knowledgeFlow: Flow<List<NgoTocKnowledge>>
@@ -52,6 +53,7 @@ interface ClanRepository {
     ): SupportRequest
     suspend fun toggleSupportRequestResolved(requestId: String): SupportRequest?
     suspend fun upsertMember(member: Member): Member
+    suspend fun upsertRelationship(relationship: Relationship): Relationship
     suspend fun searchNgoTocHistory(query: String, category: KnowledgeCategory? = null): List<NgoTocKnowledge>
 }
 
@@ -61,6 +63,9 @@ class LocalRoomClanRepository(
 
     override val membersFlow: Flow<List<Member>> =
         dao.observeMembers().map { list -> list.map { it.toDomain() } }
+
+    override val relationshipsFlow: Flow<List<Relationship>> =
+        dao.observeRelationships().map { list -> list.map { it.toDomain() } }
 
     override val tetSchedulesFlow: Flow<List<TetSchedule>> =
         dao.observeTetSchedules().map { list -> list.map { it.toDomain() } }
@@ -255,6 +260,12 @@ class LocalRoomClanRepository(
         ensureSeeded()
         dao.upsertMember(member.toEntity())
         return member
+    }
+
+    override suspend fun upsertRelationship(relationship: Relationship): Relationship {
+        ensureSeeded()
+        dao.upsertRelationship(relationship.toEntity())
+        return relationship
     }
 
     /**

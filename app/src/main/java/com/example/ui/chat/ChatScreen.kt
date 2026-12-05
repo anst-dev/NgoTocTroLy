@@ -76,10 +76,67 @@ fun ChatScreen(
     viewModel: ChatViewModel,
     modifier: Modifier = Modifier
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState.bannerErrorMessage) {
+        val err = uiState.bannerErrorMessage
+        if (!err.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(err)
+            viewModel.clearBannerError()
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        topBar = {
+            NgoTocTopBar(
+                activeMemberName = uiState.activeMember?.fullName,
+                isTtsEnabled = uiState.isTtsAutoReadEnabled,
+                onToggleTts = viewModel::toggleTtsAutoRead,
+                onOpenProfile = { viewModel.setProfileSheetVisible(true) }
+            )
+        }
+    ) { innerPadding ->
+        ChatPaneContent(
+            viewModel = viewModel,
+            snackbarHostState = snackbarHostState,
+            applyBottomNavBarPadding = true,
+            modifier = Modifier.padding(innerPadding)
+        )
+    }
+
+    if (uiState.showProfileSheet) {
+        ProfileAdminSheet(
+            activeMember = uiState.activeMember,
+            allMembers = uiState.allMembers,
+            largeTextMode = uiState.largeTextMode,
+            isAdminOrElder = uiState.isAdminOrElder,
+            knowledgeCount = uiState.knowledgeCount,
+            onSelectActiveMember = viewModel::selectActiveMember,
+            onToggleLargeText = viewModel::toggleLargeTextMode,
+            onToggleAdminOrElder = viewModel::toggleAdminOrElder,
+            onQuickPromptAndClose = { prompt ->
+                viewModel.setProfileSheetVisible(false)
+                viewModel.sendTextQuery(prompt)
+            },
+            onDismiss = { viewModel.setProfileSheetVisible(false) }
+        )
+    }
+}
+
+@Composable
+fun ChatPaneContent(
+    viewModel: ChatViewModel,
+    snackbarHostState: SnackbarHostState,
+    applyBottomNavBarPadding: Boolean,
+    modifier: Modifier = Modifier
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val listState = rememberLazyListState()
-    val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
     val micDeniedMsg = stringResource(R.string.mic_permission_denied)
@@ -105,14 +162,6 @@ fun ChatScreen(
         }
     }
 
-    LaunchedEffect(uiState.bannerErrorMessage) {
-        val err = uiState.bannerErrorMessage
-        if (!err.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(err)
-            viewModel.clearBannerError()
-        }
-    }
-
     val backgroundBrush = Brush.verticalGradient(
         colors = listOf(
             MaterialTheme.colorScheme.background,
@@ -121,53 +170,15 @@ fun ChatScreen(
         )
     )
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-        topBar = {
-            NgoTocTopBar(
-                activeMemberName = uiState.activeMember?.fullName,
-                isTtsEnabled = uiState.isTtsAutoReadEnabled,
-                onToggleTts = viewModel::toggleTtsAutoRead,
-                onOpenProfile = { viewModel.setProfileSheetVisible(true) }
-            )
-        },
-        bottomBar = {
-            VoiceChatBottomBar(
-                inputText = uiState.inputText,
-                isProcessing = uiState.isProcessing,
-                isRecording = uiState.isRecording,
-                recordingAmplitude = uiState.recordingAmplitude,
-                recordingElapsedMillis = uiState.recordingElapsedMillis,
-                onInputTextChanged = viewModel::onInputTextChanged,
-                onSendClicked = viewModel::sendCurrentInput,
-                onQuickChipClicked = viewModel::sendTextQuery,
-                onPushToTalkPressStart = {
-                    val hasMic = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.RECORD_AUDIO
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (hasMic) {
-                        viewModel.startVoiceRecording()
-                    } else {
-                        audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
-                },
-                onPushToTalkRelease = {
-                    viewModel.stopVoiceRecordingAndSend()
-                },
-                onPushToTalkCancel = {
-                    viewModel.cancelVoiceRecording()
-                }
-            )
-        }
-    ) { innerPadding ->
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(backgroundBrush)
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(backgroundBrush)
-                .padding(innerPadding),
+                .weight(1f)
+                .fillMaxWidth(),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
@@ -220,23 +231,34 @@ fun ChatScreen(
                 }
             }
         }
-    }
 
-    if (uiState.showProfileSheet) {
-        ProfileAdminSheet(
-            activeMember = uiState.activeMember,
-            allMembers = uiState.allMembers,
-            largeTextMode = uiState.largeTextMode,
-            isAdminOrElder = uiState.isAdminOrElder,
-            knowledgeCount = uiState.knowledgeCount,
-            onSelectActiveMember = viewModel::selectActiveMember,
-            onToggleLargeText = viewModel::toggleLargeTextMode,
-            onToggleAdminOrElder = viewModel::toggleAdminOrElder,
-            onQuickPromptAndClose = { prompt ->
-                viewModel.setProfileSheetVisible(false)
-                viewModel.sendTextQuery(prompt)
+        VoiceChatBottomBar(
+            inputText = uiState.inputText,
+            isProcessing = uiState.isProcessing,
+            isRecording = uiState.isRecording,
+            recordingAmplitude = uiState.recordingAmplitude,
+            recordingElapsedMillis = uiState.recordingElapsedMillis,
+            onInputTextChanged = viewModel::onInputTextChanged,
+            onSendClicked = viewModel::sendCurrentInput,
+            onQuickChipClicked = viewModel::sendTextQuery,
+            onPushToTalkPressStart = {
+                val hasMic = ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                if (hasMic) {
+                    viewModel.startVoiceRecording()
+                } else {
+                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
             },
-            onDismiss = { viewModel.setProfileSheetVisible(false) }
+            onPushToTalkRelease = {
+                viewModel.stopVoiceRecordingAndSend()
+            },
+            onPushToTalkCancel = {
+                viewModel.cancelVoiceRecording()
+            },
+            applyNavigationBarsPadding = applyBottomNavBarPadding
         )
     }
 }
