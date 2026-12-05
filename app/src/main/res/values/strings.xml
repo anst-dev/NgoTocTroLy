@@ -1,0 +1,54 @@
+<resources>
+    <string name="app_name">Ngô Tộc AI</string>
+    <string name="app_subtitle">Trợ lý Gia phả &amp; Lịch sử Họ Ngô</string>
+
+    <!-- Top Bar & Controls -->
+    <string name="tts_toggle_on_desc">Tắt tự động đọc giọng nói</string>
+    <string name="tts_toggle_off_desc">Bật tự động đọc giọng nói</string>
+    <string name="profile_admin_desc">Mở Hồ sơ thành viên và Quản trị</string>
+    <string name="tts_label_on">Đọc tự động</string>
+    <string name="tts_label_off">Tắt đọc</string>
+
+    <!-- Firebase / Offline AI Notice -->
+    <string name="ai_placeholder_notice_title">Chế độ AI mẫu (Dữ liệu gia phả nội bộ)</string>
+    <string name="ai_placeholder_notice_body">Trợ lý Gemini trực tuyến cần kết nối Firebase AI Logic. Hiện ứng dụng đang dùng AI mẫu xử lý 6 công cụ thật trên cơ sở dữ liệu cục bộ, sẵn sàng nối RAG nội bộ.</string>
+
+    <!-- Quick Action Chips -->
+    <string name="chip_upcoming_memorials">Giỗ sắp tới</string>
+    <string name="chip_tet_schedule">Lịch chúc Tết</string>
+    <string name="chip_find_mentor">Tìm Mentor</string>
+    <string name="chip_clan_history">Nghe lịch sử họ Ngô</string>
+
+    <!-- Input Bar & Voice -->
+    <string name="chat_input_placeholder">Hỏi ngày giỗ, vai vế, lịch Tết…</string>
+    <string name="send_message_desc">Gửi tin nhắn</string>
+    <string name="ptt_button_desc">Giữ để nói câu hỏi với trợ lý Ngô Tộc AI</string>
+    <string name="ptt_recording_hint">Đang ghi âm (.m4a)… thả tay để gửi</string>
+    <string name="ptt_hold_hint">Giữ nút Mic để nói</string>
+    <string name="mic_permission_denied">Cần quyền Micro để ghi âm giọng nói. Bạn vẫn có thể nhập câu hỏi bên dưới.</string>
+
+    <!-- Card Actions -->
+    <string name="action_google_maps">Chỉ đường Google Maps</string>
+    <string name="action_call_phone">Gọi điện</string>
+    <string name="action_message_zalo">Nhắn Zalo</string>
+    <string name="action_share_zalo">Chia sẻ sang Zalo</string>
+    <string name="action_rsvp_join">Tham gia</string>
+    <string name="action_rsvp_busy">Bận</string>
+    <string name="action_play_story">Nghe kể chuyện</string>
+    <string name="action_stop_story">Dừng đọc</string>
+    <string name="action_read_source">Đọc bài gốc (ngotoc.vn)</string>
+    <string name="action_confirm_save">Xác nhận lưu</string>
+    <string name="action_cancel_write">Hủy</string>
+    <string name="action_read_aloud_desc">Đọc to nội dung này</string>
+
+    <!-- Mandatory Attribution -->
+    <string name="ngotoc_source_attribution">Nguồn: Hội đồng Họ Ngô Việt Nam (ngotoc.vn)</string>
+
+    <!-- Profile / Admin Sheet -->
+    <string name="sheet_profile_title">Hồ sơ &amp; Quản trị Chi họ</string>
+    <string name="sheet_active_member_section">Danh tính thành viên đang tra cứu</string>
+    <string name="sheet_elder_text_toggle">Cỡ chữ lớn cho người lớn tuổi</string>
+    <string name="sheet_admin_mode_toggle">Quyền Ban trị sự / Bô lão (Admin)</string>
+    <string name="sheet_quick_tools_section">Thao tác nhanh &amp; Ghi dữ liệu (Cần xác nhận)</string>
+    <string name="sheet_data_tiers_section">Trạng thái kiến trúc dữ liệu 2 tầng</string>
+</resources>

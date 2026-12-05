@@ -1,0 +1,6 @@
+{
+  "name": "Ngô Tộc AI",
+  "description": "Trợ lý Gia phả & Lịch sử Họ Ngô (Chat-first & Voice-first với Gemini AI và dữ liệu 2 tầng)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

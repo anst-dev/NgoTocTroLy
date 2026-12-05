@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Vietnamese Ancestral Pavilion & Heritage Crest silhouette centered in 66dp safe zone -->
+    <!-- Upper curved pavilion roof -->
+    <path
+        android:fillColor="#F5C75E"
+        android:pathData="M24,47 Q38,44 54,30 Q70,44 84,47 L80,52 Q67,49 54,39 Q41,49 28,52 Z" />
+    <!-- Top roof finial -->
+    <path
+        android:fillColor="#FBE09B"
+        android:pathData="M54,23 L57.5,29 L54,32 L50.5,29 Z" />
+    <!-- Lower sweeping eave -->
+    <path
+        android:fillColor="#F5C75E"
+        android:pathData="M29,55 L79,55 L76,60 L32,60 Z" />
+    <!-- Central ancestral hall pillars & sanctuary arch -->
+    <path
+        android:fillColor="#FBE09B"
+        android:pathData="M35,61 L41,61 L41,76 L35,76 Z M67,61 L73,61 L73,76 L67,76 Z M46,61 L62,61 L62,76 L58,76 L58,68 C58,65.5 56.2,64 54,64 C51.8,64 50,65.5 50,68 L50,76 L46,76 Z" />
+    <!-- Stone temple base -->
+    <path
+        android:fillColor="#F5C75E"
+        android:pathData="M27,78 L81,78 L83,83 L25,83 Z" />
+</vector>
