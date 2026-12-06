@@ -196,7 +196,7 @@ service cloud.firestore {
         data.generation is int && data.generation >= 1 && data.generation <= 15 &&
         data.is_deceased is bool &&
         isValidString(data.avatar_url, 0, 500) &&
-        (data.avatar_url == '' || isValidUrl(data.avatar_url)) &&
+        (data.avatar_url == '' || isValidUrl(data.avatar_url) || (data.avatar_url is string && data.avatar_url.matches('^data:image/(jpeg|png|webp);base64,') && data.avatar_url.size() <= 500000)) &&
         isValidString(data.phone, 0, 30) &&
         isValidString(data.zalo_link, 0, 300) &&
         (data.zalo_link == '' || isValidUrl(data.zalo_link)) &&
@@ -341,6 +341,17 @@ service cloud.firestore {
         areImmutableFieldsUnchanged(['id', 'author_uid', 'created_by', 'created_at']) &&
         (isAdminElder() || resource.data.author_uid == request.auth.uid);
 
+      allow delete: if isAdminElder();
+    }
+
+    // 7. Clan Contributions (pending drafts submitted by relatives; elders review/approve remotely)
+    match /contributions/{cid} {
+      allow read: if isAuthenticated() && (isAdminElder() || resource.data.author_uid == request.auth.uid);
+      allow create: if isAuthenticated() && isValidString(request.resource.data.id,1,128) && request.resource.data.id == cid &&
+        request.resource.data.author_uid == request.auth.uid && request.resource.data.status == 'PENDING' &&
+        request.resource.data.draft is map && isValidString(request.resource.data.draft.full_name, 2, 120);
+      allow update: if isAuthenticated() && isAdminElder() && isValidString(resource.data.status,4,10) &&
+        resource.data.status in ['PENDING','APPROVED','REJECTED'];
       allow delete: if isAdminElder();
     }
 

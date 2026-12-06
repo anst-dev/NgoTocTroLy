@@ -110,8 +110,8 @@ export interface CloudSync {
   readonly isConfigured: boolean;
   start(isAdminElder: boolean): void;
   stop(): void;
-  /** Gọi ngay sau mỗi thao tác ghi cục bộ thành công (pushDocSafely). */
-  onLocalWrite(collection: Collection, id: string): void;
+  /** Gọi ngay sau mỗi thao tác ghi cục bộ thành công (pushDocSafely); 'contributions' = hàng chờ đóng góp (W9). */
+  onLocalWrite(collection: Collection | 'contributions', id: string): void;
   seedCloudIfEmpty(isAdminElder: boolean): Promise<Result<number>>;
 }
 

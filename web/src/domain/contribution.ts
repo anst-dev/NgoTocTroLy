@@ -21,6 +21,8 @@ export interface MemberDraft {
   occupation: string;
   mentorTags: string[];
   isMentorAvailable: boolean;
+  /** Ảnh chân dung nén (JPEG qua canvas, ≤200KB); '' = không có. */
+  avatarUrl: string;
   isDeceased: boolean;
   memorial: {
     lunarDay: number | null;
@@ -63,6 +65,7 @@ export function emptyDraft(): MemberDraft {
     occupation: '',
     mentorTags: [],
     isMentorAvailable: false,
+    avatarUrl: '',
     isDeceased: false,
     memorial: { lunarDay: null, lunarMonth: null, isLeapMonth: false, graveLat: null, graveLng: null, biography: '' },
     relatedMemberId: null,

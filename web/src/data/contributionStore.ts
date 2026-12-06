@@ -10,6 +10,7 @@ import {
   type ContributionKind,
   type MemberDraft,
 } from '../domain/contribution';
+import { mergeContributionLists } from './contributionCloud';
 import { createStore, type Store } from '../lib/store';
 import { uid } from '../lib/utils';
 
@@ -91,4 +92,14 @@ export function setContributionStatus(
 /** Số bản đang chờ duyệt (hiện badge trên Hồ sơ & tiêu đề hàng chờ). */
 export function pendingCount(store: Store<Contribution[]>): number {
   return store.get().filter((c) => c.status === 'PENDING').length;
+}
+
+/** Danh sách bản đang chờ duyệt, mới nhất lên đầu. */
+export function pendingList(store: Store<Contribution[]>): Contribution[] {
+  return store.get().filter((c) => c.status === 'PENDING');
+}
+
+/** Gộp doc Cloud về hàng chờ (cloud thắng trừ khi cục bộ có id mà cloud không có) + persist. */
+export function mergeFromCloud(store: Store<Contribution[]>, remote: Contribution[]): void {
+  commit(store, mergeContributionLists(store.get(), remote));
 }

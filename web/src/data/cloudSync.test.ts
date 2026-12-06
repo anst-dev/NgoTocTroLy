@@ -12,8 +12,11 @@ import type {
   QueryLike,
 } from '../app/contracts';
 import type { Member, NgoTocKnowledge, Relationship, SupportRequest, TetSchedule } from '../domain/types';
+import { emptyDraft, type Contribution } from '../domain/contribution';
 import { initialMembers } from '../domain/seed';
 import { CLOUD_COLLECTIONS, createCloudSync, FirestoreClanMappers } from './cloudSync';
+import { contributionToMap } from './contributionCloud';
+import { getContributionStore } from './contributionStore';
 
 // ───────────────────────── Fake ClanRepository / FirestoreLike ─────────────────────────
 
@@ -117,6 +120,20 @@ const makeMember = (over: Partial<Member>): Member => ({
   ...over,
 });
 
+const makeContribution = (over: Partial<Contribution>): Contribution => ({
+  id: 'ctb_1',
+  kind: 'NEW_MEMBER',
+  status: 'PENDING',
+  draft: { ...emptyDraft(), fullName: 'Ngô Đóng Góp', generation: 4 },
+  submitterName: 'Cháu Bảo',
+  submitterContact: '0912345678',
+  note: '',
+  createdAtMillis: 1_700_000_000_000,
+  reviewedAtMillis: null,
+  reviewNote: '',
+  ...over,
+});
+
 // ───────────────────────── Test ─────────────────────────
 
 describe('FirestoreClanMappers', () => {
@@ -201,26 +218,31 @@ describe('FirestoreClanMappers', () => {
 });
 
 describe('createCloudSync.start', () => {
-  it('start(true) đăng đúng 5 listener; start(false) thì support query lọc visibility=ALL_CLAN', async () => {
+  it('start(true) đăng đúng 6 listener; start(false) thì support lọc ALL_CLAN + contributions lọc author_uid', async () => {
     const adminFake = makeFakeFirestore({});
     const adminCloud = createCloudSync(makeRepo(), { firestore: adminFake.firestore, getUid: () => 'uid_1' });
     adminCloud.start(true);
-    await until(() => adminFake.registered.length === 5);
+    await until(() => adminFake.registered.length === 6);
     expect(adminFake.registered.map((r) => r.q.name)).toEqual([
       'members',
       'relationships',
       'tet_schedules',
       'support_requests',
       'ngotoc_knowledge',
+      'contributions',
     ]);
     expect(adminFake.registered.find((r) => r.q.name === 'support_requests')?.q.wheres).toEqual([]);
+    expect(adminFake.registered.find((r) => r.q.name === 'contributions')?.q.wheres).toEqual([]);
 
     const memberFake = makeFakeFirestore({});
     const memberCloud = createCloudSync(makeRepo(), { firestore: memberFake.firestore, getUid: () => 'uid_1' });
     memberCloud.start(false);
-    await until(() => memberFake.registered.length === 5);
+    await until(() => memberFake.registered.length === 6);
     expect(memberFake.registered.find((r) => r.q.name === 'support_requests')?.q.wheres).toEqual([
       { field: 'visibility', op: '==', value: 'ALL_CLAN' },
+    ]);
+    expect(memberFake.registered.find((r) => r.q.name === 'contributions')?.q.wheres).toEqual([
+      { field: 'author_uid', op: '==', value: 'uid_1' },
     ]);
   });
 
@@ -231,7 +253,7 @@ describe('createCloudSync.start', () => {
     const fake = makeFakeFirestore({});
     const cloud = createCloudSync(repo, { firestore: fake.firestore, getUid: () => 'uid_1' });
     cloud.start(true);
-    await until(() => fake.registered.length === 5);
+    await until(() => fake.registered.length === 6);
 
     const membersCb = fake.registered.find((r) => r.q.name === 'members')!.cb;
     membersCb([{ id: 'm_anh', data: () => ({ full_name: 'Ngô Ánh', generation: 2, aliases: ['Út Ánh'] }) }], null);
@@ -264,15 +286,49 @@ describe('createCloudSync.start', () => {
     const fake = makeFakeFirestore({});
     const cloud = createCloudSync(makeRepo(), { firestore: fake.firestore, getUid: () => 'uid_1' });
     cloud.start(true);
-    await until(() => fake.registered.length === 5);
+    await until(() => fake.registered.length === 6);
 
     cloud.start(true); // cùng uid + đã có listener → không đăng thêm (lastSyncedUid của Kotlin)
     await flush();
-    expect(fake.registered.length).toBe(5);
+    expect(fake.registered.length).toBe(6);
 
     cloud.stop();
     expect(fake.registered.every((r) => r.unsubscribed)).toBe(true);
     cloud.stop(); // gọi lần nữa vẫn an toàn
+  });
+
+  it('snapshot contributions → gộp vào hàng chờ: cloud thắng trùng id, bản cục bộ cloud chưa có thì giữ', async () => {
+    const contribStore = getContributionStore(null);
+    contribStore.set([
+      makeContribution({ id: 'ctb_offline', createdAtMillis: 1_700_000_500_000 }),
+      makeContribution({ id: 'ctb_1' }),
+    ]);
+    const fake = makeFakeFirestore({});
+    const cloud = createCloudSync(makeRepo(), {
+      firestore: fake.firestore,
+      getUid: () => 'uid_1',
+      contributionsStore: contribStore,
+    });
+    cloud.start(true);
+    await until(() => fake.registered.length === 6);
+    const cb = fake.registered.find((r) => r.q.name === 'contributions')!.cb;
+    cb(
+      [
+        {
+          id: 'ctb_1',
+          data: () =>
+            contributionToMap(makeContribution({ id: 'ctb_1', status: 'APPROVED', reviewedAtMillis: 1, reviewNote: 'ok' }), 'uid_1'),
+        },
+        { id: 'ctb_2', data: () => contributionToMap(makeContribution({ id: 'ctb_2', createdAtMillis: 1_700_000_900_000 }), 'uid_2') },
+        { id: 'ctb_loi', data: () => ({ kind: 'NEW_MEMBER', draft: { generation: 3 } }) }, // thiếu full_name → bỏ qua
+      ],
+      null,
+    );
+    const list = contribStore.get();
+    expect(list.map((c) => c.id)).toEqual(['ctb_2', 'ctb_offline', 'ctb_1']);
+    expect(list.find((c) => c.id === 'ctb_1')?.status).toBe('APPROVED');
+    expect(list.find((c) => c.id === 'ctb_offline')?.status).toBe('PENDING');
+    contribStore.set([]);
   });
 });
 
@@ -301,6 +357,29 @@ describe('createCloudSync.onLocalWrite', () => {
     anonymous.onLocalWrite('members', 'm_1');
     await flush();
     expect(fake.setDocs.length).toBe(1);
+  });
+
+  it('onLocalWrite("contributions", id) → setDoc merge payload kèm author_uid; id lạ → im lặng', async () => {
+    const contribStore = getContributionStore(null);
+    const c = makeContribution({ id: 'ctb_push' });
+    contribStore.set([c]);
+    const fake = makeFakeFirestore({});
+    const cloud = createCloudSync(makeRepo(), {
+      firestore: fake.firestore,
+      getUid: () => 'uid_7',
+      contributionsStore: contribStore,
+    });
+
+    cloud.onLocalWrite('contributions', 'ctb_push');
+    await flush();
+    expect(fake.setDocs).toEqual([
+      { collection: CLOUD_COLLECTIONS.contributions, id: 'ctb_push', data: contributionToMap(c, 'uid_7'), merge: true },
+    ]);
+
+    cloud.onLocalWrite('contributions', 'ctb_khong_ton_tai');
+    await flush();
+    expect(fake.setDocs.length).toBe(1);
+    contribStore.set([]);
   });
 });
 

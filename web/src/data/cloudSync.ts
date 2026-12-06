@@ -1,6 +1,7 @@
 /**
  * Cloud Firestore đồng bộ 2 chiều — port của FirestoreSyncedClanRepository.kt + FirestoreClanMappers.kt:
- * - Snapshot listeners 5 collection (members, relationships, tet_schedules, support_requests, ngotoc_knowledge).
+ * - Snapshot listeners 5 collection (members, relationships, tet_schedules, support_requests, ngotoc_knowledge)
+ *   + hàng chờ `contributions` (W9: admin nghe tất cả, member nghe theo author_uid).
  * - onLocalWrite = pushDocSafely (set merge, im lặng khi lỗi/chưa đăng nhập).
  * - seedCloudIfEmpty: đẩy dữ liệu khởi tạo nếu Firestore còn trống.
  */
@@ -21,6 +22,8 @@ import type {
   TetParticipant,
   TetSchedule,
 } from '../domain/types';
+import type { Contribution } from '../domain/contribution';
+import type { Store } from '../lib/store';
 import { KNOWLEDGE_CATEGORIES, RELATION_TYPES, SUPPORT_VISIBILITIES } from '../domain/types';
 import {
   initialMembers,
@@ -31,6 +34,8 @@ import {
 } from '../domain/seed';
 import { fail, ok, type Result } from '../lib/utils';
 import { createFirestoreAdapter, getFirebaseApp, isFirebaseConfigured } from './firebaseApp';
+import { contributionToMap, docToContribution, CONTRIBUTIONS_COLLECTION } from './contributionCloud';
+import { getContributionStore, mergeFromCloud } from './contributionStore';
 
 /** Tên collection trên Firestore — GIỐNG HỆT companion object của Kotlin. */
 export const CLOUD_COLLECTIONS = {
@@ -39,6 +44,7 @@ export const CLOUD_COLLECTIONS = {
   tetSchedules: 'tet_schedules',
   supportRequests: 'support_requests',
   knowledge: 'ngotoc_knowledge',
+  contributions: CONTRIBUTIONS_COLLECTION,
 } as const;
 
 // ───────────── Helpers mô phỏng `as? String` / `as? Number` / `runCatching { Enum.valueOf }` của Kotlin ─────────────
@@ -264,13 +270,21 @@ const byCreatedAtDesc = (a: SupportRequest, b: SupportRequest): number => b.crea
  */
 export function createCloudSync(
   repo: ClanRepository,
-  opts?: { firestore?: FirestoreLike | null; getUid?: () => string | null },
+  opts?: { firestore?: FirestoreLike | null; getUid?: () => string | null; contributionsStore?: Store<Contribution[]> },
 ): CloudSync {
   const injected = opts?.firestore !== undefined;
   let firestoreRef: FirestoreLike | null = opts?.firestore ?? null;
   let adapterPromise: Promise<FirestoreLike | null> | null = null;
   let listeners: Array<() => void> = [];
   let lastSyncedUid: string | null = null;
+
+  // Hàng chờ đóng góp: inject cho test; không thì dùng singleton (localStorage) như màn Đóng góp.
+  let contributionStoreRef: Store<Contribution[]> | null = null;
+  const getContribStore = (): Store<Contribution[]> => {
+    if (opts?.contributionsStore !== undefined) return opts.contributionsStore;
+    if (contributionStoreRef === null) contributionStoreRef = getContributionStore();
+    return contributionStoreRef;
+  };
 
   // Không inject getUid → lấy uid từ Firebase Auth (nạp động, cache một lần).
   let cachedUid: string | null = null;
@@ -348,6 +362,10 @@ export function createCloudSync(
       const supportQuery = isAdminElder
         ? db.collection(CLOUD_COLLECTIONS.supportRequests)
         : db.collection(CLOUD_COLLECTIONS.supportRequests).where('visibility', '==', 'ALL_CLAN');
+      // Hàng chờ đóng góp: admin/bô lão nghe TẤT CẢ để duyệt từ xa; member chỉ nghe doc của mình.
+      const contributionsQuery = isAdminElder
+        ? db.collection(CLOUD_COLLECTIONS.contributions)
+        : db.collection(CLOUD_COLLECTIONS.contributions).where('author_uid', '==', uid);
       listeners = [
         subscribe(db.collection(CLOUD_COLLECTIONS.members), FirestoreClanMappers.docToMember, (remote) =>
           mergeInto('members', remote, byGenerationName),
@@ -364,6 +382,7 @@ export function createCloudSync(
         subscribe(db.collection(CLOUD_COLLECTIONS.knowledge), FirestoreClanMappers.docToKnowledge, (remote) =>
           mergeInto('knowledge', remote),
         ),
+        subscribe(contributionsQuery, docToContribution, (remote) => mergeFromCloud(getContribStore(), remote)),
       ];
     })();
   };
@@ -380,7 +399,7 @@ export function createCloudSync(
     lastSyncedUid = null;
   };
 
-  const buildPayload = (collection: Collection, id: string, uid: string): DocData | null => {
+  const buildPayload = (collection: Collection | 'contributions', id: string, uid: string): DocData | null => {
     const db = repo.db.get();
     switch (collection) {
       case 'members': {
@@ -403,11 +422,15 @@ export function createCloudSync(
         const item = db.knowledge.find((x) => x.id === id);
         return item ? FirestoreClanMappers.knowledgeToMap(item) : null;
       }
+      case 'contributions': {
+        const contribution = getContribStore().get().find((x) => x.id === id);
+        return contribution ? contributionToMap(contribution, uid || 'local') : null;
+      }
     }
   };
 
   /** pushDocSafely: map bản ghi cục bộ lên Cloud bằng set(merge); chưa đăng nhập/lỗi → im lặng. */
-  const onLocalWrite = (collection: Collection, id: string): void => {
+  const onLocalWrite = (collection: Collection | 'contributions', id: string): void => {
     void (async () => {
       try {
         const db = await resolveFirestore();
