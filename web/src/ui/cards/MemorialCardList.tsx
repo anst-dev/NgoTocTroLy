@@ -6,9 +6,9 @@ import { Badge, Button, Card, MemberAvatar } from '../prims';
 import type { MemorialListCardProps } from './props';
 import s from './cards.module.css';
 
-export function MemorialCardList({ memorials, style }: MemorialListCardProps): ReactNode {
+export function MemorialCardList({ memorials, variant = 'list', style }: MemorialListCardProps): ReactNode {
   return (
-    <div className={s.list} style={style} data-testid="memorial_card_list">
+    <div className={variant === 'grid' ? `${s.list} ${s.grid}` : s.list} style={style} data-testid="memorial_card_list">
       {memorials.map((item) => {
         const info = item.member.memorialInfo;
         const grave = info && info.graveLat !== null && info.graveLng !== null ? { lat: info.graveLat, lng: info.graveLng } : null;

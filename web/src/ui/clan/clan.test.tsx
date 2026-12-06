@@ -3,7 +3,7 @@
  * lọc Mentor theo lĩnh vực, Vòng tròn hỗ trợ theo quyền, lọc kho tri thức theo chuyên mục.
  */
 import { act, fireEvent, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { UpcomingMemorial } from '../../domain/types';
 import { initialMembers } from '../../domain/seed';
 import { ClanScreen } from './ClanScreen';
@@ -119,5 +119,27 @@ describe('Chi họ (ClanScreen)', () => {
       'hub_history_k_danh_nhan_ngo_si_lien',
       expect.stringContaining('Danh nhân sử học Ngô Sĩ Liên'),
     );
+  });
+
+  it('Expanded (matchMedia ≥1100px): khu Ngày giỗ render dạng lưới (className chứa "grid")', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    }));
+    try {
+      renderShell(<ClanScreen />, { isAdminOrElder: true, upcomingMemorials: UPCOMING });
+      const list = screen.getByTestId('memorial_card_list');
+      expect(list.className).toContain('grid');
+      expect(within(list).getByText('Ngô Văn Phúc')).toBeInTheDocument();
+    } finally {
+      // Trả matchMedia gốc để không nhiễm sang test khác
+      vi.unstubAllGlobals();
+    }
   });
 });

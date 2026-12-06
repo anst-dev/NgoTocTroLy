@@ -20,12 +20,17 @@
   min-height: 0;
 }
 
-/* Snackbar nổi đáy: 76px để chừa NavigationBar; ≥680px có Rail thì thấp hơn */
+/* Expanded (≥1100px): đệm nội dung rộng hơn quanh màn hình lớn */
+.mainExpanded {
+  padding: 20px 28px;
+}
+
+/* Snackbar nổi đáy: 76px để chừa NavigationBar (<600px); từ Medium (≥600px) có Rail thì thấp hơn */
 .snackbarSlot {
   --snackbar-offset: 76px;
 }
 
-@media (min-width: 680px) {
+@media (min-width: 600px) {
   .snackbarSlot {
     --snackbar-offset: 24px;
   }

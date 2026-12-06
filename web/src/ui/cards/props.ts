@@ -20,9 +20,13 @@ export interface CardProps {
   style?: CSSProperties;
 }
 
+/** Bố cục danh sách card: 'list' 1 cột (mặc định) hoặc 'grid' đa cột khi màn hình mở rộng. */
+export type CardListVariant = 'list' | 'grid';
+
 /** 1. MEMORIAL_CARD */
 export interface MemorialListCardProps extends CardProps {
   memorials: UpcomingMemorial[];
+  variant?: CardListVariant;
 }
 
 /** 2. MEMBER_CARD */
@@ -41,6 +45,7 @@ export interface TetRsvpCardProps extends CardProps {
 export interface MentorListCardProps extends CardProps {
   queryTopic: string;
   mentors: Member[];
+  variant?: CardListVariant;
 }
 
 /** 5. SUPPORT_CARD */
@@ -48,6 +53,7 @@ export interface SupportListCardProps extends CardProps {
   requests: SupportRequest[];
   canManageStatus: boolean;
   onToggleResolved: (requestId: string) => void;
+  variant?: CardListVariant;
 }
 
 /** 6. HISTORY_STORY_CARD */

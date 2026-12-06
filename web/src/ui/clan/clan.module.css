@@ -1,4 +1,4 @@
-/* Màn Chi họ — cột max 720 căn giữa; thanh chips nổi trên; danh sách cuộn như LazyColumn. */
+/* Màn Chi họ — cột max 720 căn giữa (expanded: 1180); thanh chips nổi trên; danh sách cuộn như LazyColumn. */
 .screen {
   display: flex;
   flex-direction: column;
@@ -6,6 +6,13 @@
   min-height: 0;
   max-width: 720px;
   margin: 0 auto;
+}
+
+/* Expanded (≥1100px): nội dung trải rộng, tiêu đề mục đệm rộng hơn */
+.screenExpanded { max-width: 1180px; }
+.screenExpanded .list {
+  gap: 18px;
+  padding: 20px 24px;
 }
 
 .sectionBar {
@@ -34,6 +41,19 @@
   align-items: stretch;
   gap: 14px;
   padding: 14px;
+}
+
+/* Nhóm card: 1 cột (stack, như bố cục cũ) hoặc 2+ cột khi expanded */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 14px;
+  align-items: start;
 }
 
 .chipRow {

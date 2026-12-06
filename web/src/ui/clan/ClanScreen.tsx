@@ -16,6 +16,7 @@ import {
 import { normalizeVietnamese } from '../../domain/kinship';
 import { useApp, useAppState, useDb } from '../../app/context';
 import { useStore } from '../../lib/store';
+import { useWindowSizeClass } from '../shell/BottomNav';
 import { Button, Dialog, EmptyState, FilterChip, SectionHeader, TextField } from '../prims';
 import {
   HistoryStoryRichCard,
@@ -43,6 +44,10 @@ export function ClanScreen(): ReactNode {
   const state = useAppState();
   const db = useDb();
   const speakingMessageId = useStore(controller.tts.speakingMessageId, (v) => v);
+  const sizeClass = useWindowSizeClass();
+  // Expanded: các danh sách card trải đa cột; compact/medium giữ 1 cột như trên điện thoại
+  const isExpanded = sizeClass === 'expanded';
+  const gridVariant = isExpanded ? ('grid' as const) : ('list' as const);
 
   const [section, setSection] = useState<Section>('MEMORIALS');
   const [mentorTopic, setMentorTopic] = useState('Tất cả');
@@ -66,7 +71,7 @@ export function ClanScreen(): ReactNode {
   const history = historyCategory === null ? db.knowledge : db.knowledge.filter((item) => item.category === historyCategory);
 
   return (
-    <div className={s.screen}>
+    <div className={isExpanded ? `${s.screen} ${s.screenExpanded}` : s.screen}>
       {/* Thanh chuyển 5 mục trực quan (không cần gõ chat) */}
       <div className={s.sectionBar} data-testid="directory_section_bar">
         {SECTIONS.map(({ id, label, Icon }) => (
@@ -93,7 +98,7 @@ export function ClanScreen(): ReactNode {
             {state.upcomingMemorials.length === 0 ? (
               <EmptyState>Chưa có ngày giỗ nào được ghi nhận trong gia phả.</EmptyState>
             ) : (
-              <MemorialCardList memorials={state.upcomingMemorials} />
+              <MemorialCardList memorials={state.upcomingMemorials} variant={gridVariant} />
             )}
           </>
         )}
@@ -112,14 +117,16 @@ export function ClanScreen(): ReactNode {
             >
               Lập tuyến chúc Tết
             </Button>
-            {db.tetSchedules.map((schedule) => (
-              <TetRsvpRichCard
-                key={schedule.id}
-                schedule={schedule}
-                activeMemberId={state.activeMember?.id ?? null}
-                onRsvpSelected={(status) => controller.updateTetRsvpDirect(schedule.id, status)}
-              />
-            ))}
+            <div className={isExpanded ? s.grid2 : s.stack}>
+              {db.tetSchedules.map((schedule) => (
+                <TetRsvpRichCard
+                  key={schedule.id}
+                  schedule={schedule}
+                  activeMemberId={state.activeMember?.id ?? null}
+                  onRsvpSelected={(status) => controller.updateTetRsvpDirect(schedule.id, status)}
+                />
+              ))}
+            </div>
           </>
         )}
 
@@ -139,7 +146,7 @@ export function ClanScreen(): ReactNode {
             {mentors.length === 0 ? (
               <EmptyState>{`Chưa có Mentor khớp lĩnh vực "${mentorTopic}".`}</EmptyState>
             ) : (
-              <MentorListRichCard queryTopic={mentorTopic} mentors={mentors} />
+              <MentorListRichCard queryTopic={mentorTopic} mentors={mentors} variant={gridVariant} />
             )}
           </>
         )}
@@ -169,6 +176,7 @@ export function ClanScreen(): ReactNode {
                 requests={supportRequests}
                 canManageStatus={state.isAdminOrElder}
                 onToggleResolved={(requestId) => controller.toggleSupportResolvedDirect(requestId)}
+                variant={gridVariant}
               />
             )}
           </>
@@ -190,19 +198,21 @@ export function ClanScreen(): ReactNode {
                 </FilterChip>
               ))}
             </div>
-            {history.map((item) => {
-              const speakKey = `hub_history_${item.id}`;
-              return (
-                <HistoryStoryRichCard
-                  key={item.id}
-                  messageId={speakKey}
-                  knowledge={item}
-                  sourceAttribution={MANDATORY_NGOTOC_ATTRIBUTION}
-                  isCurrentlySpeaking={speakingMessageId === speakKey}
-                  onTogglePlayAudio={(narration) => controller.toggleSpeakMessage(speakKey, narration)}
-                />
-              );
-            })}
+            <div className={isExpanded ? s.grid2 : s.stack}>
+              {history.map((item) => {
+                const speakKey = `hub_history_${item.id}`;
+                return (
+                  <HistoryStoryRichCard
+                    key={item.id}
+                    messageId={speakKey}
+                    knowledge={item}
+                    sourceAttribution={MANDATORY_NGOTOC_ATTRIBUTION}
+                    isCurrentlySpeaking={speakingMessageId === speakKey}
+                    onTogglePlayAudio={(narration) => controller.toggleSpeakMessage(speakKey, narration)}
+                  />
+                );
+              })}
+            </div>
           </>
         )}
       </div>

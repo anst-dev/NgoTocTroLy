@@ -21,6 +21,22 @@
   border-right: 1px solid var(--outline-variant);
 }
 
+/* Rail mở rộng (expanded ≥1100px) — cột 132px, item chọn pill bo 14, khoảng dọc 14 */
+.railExpanded {
+  gap: 14px;
+  width: 132px;
+  padding: 14px 10px;
+}
+
+.railItemExpanded {
+  min-height: 64px;
+  padding: 12px 4px;
+}
+
+.iconWrapExpanded {
+  border-radius: 14px;
+}
+
 .item,
 .railItem {
   display: flex;

@@ -8,6 +8,7 @@ import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react';
 import { BookOpen, CalendarDays, Mic, PartyPopper, SendHorizontal, UsersRound } from 'lucide-react';
 import { useApp, useAppState } from '../../app/context';
 import { useStore } from '../../lib/store';
+import { useWindowSizeClass } from '../shell/BottomNav';
 import { AssistChip, IconButton, TextField } from '../prims';
 import s from './voiceInputBar.module.css';
 
@@ -23,6 +24,7 @@ const QUICK_CHIPS = [
 export function VoiceInputBar() {
   const controller = useApp();
   const { inputText, isProcessing } = useAppState();
+  const sizeClass = useWindowSizeClass();
   const isRecording = useStore(controller.recorder.isRecording, (v) => v);
   const amplitude = useStore(controller.recorder.amplitude, (v) => v);
   const elapsedMillis = useStore(controller.recorder.elapsedMillis, (v) => v);
@@ -60,7 +62,7 @@ export function VoiceInputBar() {
   const pttAmp = isRecording ? Math.min(Math.max(amplitude, 0.15), 1) : 0;
 
   return (
-    <div className={s.bar}>
+    <div className={`${s.bar}${sizeClass === 'expanded' ? ` ${s.barExpanded}` : ''}`}>
       {/* 4 Quick Action Chips cuộn ngang phía trên ô nhập */}
       <div className={s.chipRow} data-testid="quick_action_chips_row">
         {QUICK_CHIPS.map(({ id, query, Icon }) => (

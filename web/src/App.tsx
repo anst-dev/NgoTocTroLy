@@ -12,7 +12,7 @@ import { Snackbar } from './ui/prims';
 import { ChatPaneContent } from './ui/chat/ChatScreen';
 import { TreeScreen } from './ui/tree/TreeScreen';
 import { ClanScreen } from './ui/clan/ClanScreen';
-import { AppNav, useIsWide } from './ui/shell/BottomNav';
+import { AppNav, useWindowSizeClass } from './ui/shell/BottomNav';
 import { ProfileSheet } from './ui/shell/ProfileSheet';
 import { TopBar } from './ui/shell/TopBar';
 import s from './app.module.css';
@@ -23,7 +23,7 @@ const TAB_BY_HASH: Record<string, AppTab> = { '#/chat': 'CHAT', '#/tree': 'TREE'
 export default function App(): ReactNode {
   const controller = useApp();
   const { tab, notice } = useAppState();
-  const isWide = useIsWide();
+  const sizeClass = useWindowSizeClass();
   useVisualViewport();
 
   // Hash → tab: khởi tạo đúng tab khi mở link sâu + lắng nghe nút Back của trình duyệt
@@ -47,14 +47,14 @@ export default function App(): ReactNode {
     <div className={s.app}>
       <TopBar />
       <div className={s.body}>
-        {isWide && <AppNav rail />}
-        <main className={s.main}>
+        {sizeClass !== 'compact' && <AppNav rail expanded={sizeClass === 'expanded'} />}
+        <main className={sizeClass === 'expanded' ? `${s.main} ${s.mainExpanded}` : s.main}>
           {tab === 'CHAT' && <ChatPaneContent />}
           {tab === 'TREE' && <TreeScreen />}
           {tab === 'DIRECTORY' && <ClanScreen />}
         </main>
       </div>
-      {!isWide && <AppNav rail={false} />}
+      {sizeClass === 'compact' && <AppNav rail={false} />}
       <div className={s.snackbarSlot}>
         <Snackbar message={notice} onDismiss={() => controller.clearNotice()} />
       </div>

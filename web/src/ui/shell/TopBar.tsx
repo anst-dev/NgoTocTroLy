@@ -7,6 +7,7 @@ import { CircleUserRound, Volume2, VolumeX } from 'lucide-react';
 import type { AppTab } from '../../app/contracts';
 import { useApp, useAppState, usePrefs } from '../../app/context';
 import { AncestralHallIcon, IconButton } from '../prims';
+import { useWindowSizeClass } from './BottomNav';
 import s from './topbar.module.css';
 
 const TITLE_BY_TAB: Record<AppTab, string> = {
@@ -19,13 +20,14 @@ export function TopBar(): ReactNode {
   const controller = useApp();
   const { tab, activeMember } = useAppState();
   const { ttsAutoRead } = usePrefs();
+  const sizeClass = useWindowSizeClass();
   return (
     <header className={s.bar}>
       <span className={s.logo} aria-hidden="true">
         <AncestralHallIcon size={24} />
       </span>
       <div className={s.titles}>
-        <h1 className={`t-title-large ${s.title}`}>{TITLE_BY_TAB[tab]}</h1>
+        <h1 className={`${sizeClass === 'expanded' ? 't-headline-small' : 't-title-large'} ${s.title}`}>{TITLE_BY_TAB[tab]}</h1>
         <p className={`t-body-small ${s.subtitle}`}>
           {activeMember !== null ? `Xin chào, ${activeMember.fullName}` : 'Trợ lý Gia phả & Lịch sử Họ Ngô'}
         </p>

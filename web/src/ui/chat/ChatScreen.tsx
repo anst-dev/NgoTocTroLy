@@ -10,6 +10,7 @@ import { useApp, useAppState } from '../../app/context';
 import { useStore } from '../../lib/store';
 import { IconButton } from '../prims';
 import { RichCardRenderer } from '../cards';
+import { useWindowSizeClass } from '../shell/BottomNav';
 import { VoiceInputBar } from './VoiceInputBar';
 import s from './chat.module.css';
 
@@ -18,6 +19,7 @@ export function ChatPaneContent() {
   const controller = useApp();
   const state = useAppState();
   const speakingMessageId = useStore(controller.tts.speakingMessageId, (v) => v);
+  const sizeClass = useWindowSizeClass();
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // Tự động cuộn xuống tin nhắn mới nhất (như LaunchedEffect(messages.size, isProcessing))
@@ -34,7 +36,11 @@ export function ChatPaneContent() {
   }, [state.messages.length, state.isProcessing]);
 
   return (
-    <div className={s.root}>
+    <div
+      className={`${s.root} ${
+        sizeClass === 'compact' ? s.sizeCompact : sizeClass === 'medium' ? s.sizeMedium : s.sizeExpanded
+      }`}
+    >
       <div className={s.center}>
         <div className={s.col}>
           {!state.isCloudGeminiConnected && state.showAiNoticeBanner && (

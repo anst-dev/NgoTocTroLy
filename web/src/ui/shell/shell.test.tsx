@@ -13,6 +13,7 @@ vi.mock('../../platform/pwa', async (importOriginal) => ({
 }));
 
 import type { ReactNode } from 'react';
+import App from '../../App';
 import { AppNav } from './BottomNav';
 import { ProfileSheet } from './ProfileSheet';
 import { TopBar } from './TopBar';
@@ -104,5 +105,29 @@ describe('Shell (TopBar + NavigationBar + ProfileSheet)', () => {
       "Trên iPhone: nhấn Chia sẻ → 'Thêm vào Màn hình chính' để cài.",
     );
     expect(screen.queryByTestId('pwa_install_button')).toBeNull();
+  });
+
+  it('Expanded (matchMedia ≥1100px): rail mở rộng hiện nhãn 3 tab và không có NavigationBar đáy', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('1100px') || query.includes('600px'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    }));
+    try {
+      renderShell(<App />);
+      expect(screen.queryByTestId('main_navigation_bar')).toBeNull();
+      expect(screen.getByTestId('main_navigation_rail')).toBeInTheDocument();
+      expect(screen.getByTestId('nav_tab_chat')).toHaveTextContent('Trợ lý AI');
+      expect(screen.getByTestId('nav_tab_tree')).toHaveTextContent('Sơ đồ cây');
+      expect(screen.getByTestId('nav_tab_directory')).toHaveTextContent('Chi họ');
+    } finally {
+      // Trả matchMedia gốc để các test khác (compact qua installBrowserMocks) không bị nhiễm
+      vi.unstubAllGlobals();
+    }
   });
 });

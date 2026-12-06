@@ -17,6 +17,18 @@
 }
 .chipRow::-webkit-scrollbar { display: none; }
 
+/* Expanded (≥1100px): hàng nhập + PTT và banner sóng âm giới hạn cùng cột 880 căn giữa; chips vẫn cuộn ngang */
+.barExpanded .chipRow,
+.barExpanded .inputRow {
+  max-width: 880px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.barExpanded .recordSlot {
+  max-width: 880px;
+  margin: 6px auto 0;
+}
+
 /* Banner sóng âm khi đang ghi — AnimatedVisibility trượt mở */
 .recordSlot {
   overflow: hidden;

@@ -6,9 +6,19 @@ import { SUPPORT_STATUS_LABEL, VISIBILITY_LABEL } from '../../domain/types';
 import type { SupportListCardProps } from './props';
 import s from './cards.module.css';
 
-export function SupportListRichCard({ requests, canManageStatus, onToggleResolved, style }: SupportListCardProps): ReactNode {
+export function SupportListRichCard({
+  requests,
+  canManageStatus,
+  onToggleResolved,
+  variant = 'list',
+  style,
+}: SupportListCardProps): ReactNode {
   return (
-    <div className={s.list} style={style} data-testid="support_card_list">
+    <div
+      className={variant === 'grid' ? `${s.list} ${s.grid}` : s.list}
+      style={style}
+      data-testid="support_card_list"
+    >
       {requests.map((item) => {
         const isPrivateElders = item.visibility === 'CORE_ELDERS_ONLY';
         const isResolved = item.status === 'RESOLVED';
