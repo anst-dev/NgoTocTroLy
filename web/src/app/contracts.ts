@@ -80,6 +80,8 @@ export const STORAGE_KEYS = {
  */
 export interface ClanRepository {
   readonly db: Store<ClanDb>;
+  /** Tuỳ chọn: ghi JSON hiện tại của db xuống localStorage (dùng khi merge dữ liệu Cloud về). */
+  readonly persist?: () => void;
   getUpcomingMemorials(daysAhead: number, requesterId: string | null): UpcomingMemorial[];
   findMemberAndRelation(queryName: string, requesterId: string | null): MemberWithRelation[];
   getTetSchedules(): TetSchedule[];
@@ -131,6 +133,8 @@ export interface WriteBatchLike {
 }
 export interface FirestoreLike {
   collection(name: string): QueryLike;
+  /** Đọc 1 doc theo id (users/{uid}); null = không tồn tại (khớp snap.exists() của Kotlin). */
+  getDoc(collection: string, id: string): Promise<DocSnapshotLike | null>;
   setDoc(collection: string, id: string, data: DocData, opts?: { merge?: boolean }): Promise<void>;
   updateDoc(collection: string, id: string, fields: DocData): Promise<void>;
   writeBatch(): WriteBatchLike;

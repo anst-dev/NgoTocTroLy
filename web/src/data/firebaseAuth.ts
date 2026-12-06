@@ -193,9 +193,9 @@ export function createFirebaseAuth(deps?: AuthDeps): ClanAuthRepository {
       'Thành viên Họ Ngô';
 
     try {
-      const found = await c.firestore.collection('users').where('uid', '==', user.uid).limit(1).get();
-      const snap = found[0];
-      if (snap === undefined) {
+      // Kotlin: db.collection("users").document(user.uid) + snap.exists() — đọc theo docId
+      const snap = await c.firestore.getDoc('users', user.uid);
+      if (snap === null) {
         await c.firestore.setDoc('users', user.uid, {
           uid: user.uid,
           email: user.email ?? '',

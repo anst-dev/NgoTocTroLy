@@ -315,6 +315,8 @@ export function createCloudSync(
     const patch: Partial<ClanDb> = {};
     (patch as Record<Collection, unknown>)[key] = merged;
     repo.db.set(patch);
+    // Persist dữ liệu đã merge xuống localStorage (một lần cuối mỗi lô)
+    repo.persist?.();
   };
 
   /** addSnapshotListener: lỗi → bỏ qua; doc đọc được → merge về db (chỉ khi có ít nhất 1 doc hợp lệ). */

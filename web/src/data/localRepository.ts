@@ -105,6 +105,7 @@ export function createLocalRepository(storage: Storage | null = safeLocalStorage
 
   return {
     db,
+    persist,
 
     getUpcomingMemorials(daysAhead: number, requesterId: string | null): UpcomingMemorial[] {
       const { members, relationships } = db.get();

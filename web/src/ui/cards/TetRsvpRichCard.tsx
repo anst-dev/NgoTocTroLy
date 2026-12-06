@@ -37,7 +37,7 @@ export function TetRsvpRichCard({ schedule, activeMemberId, onRsvpSelected, styl
       <div className={`${s.box} ${s.mt10}`}>
         <span className={`t-label-large ${s.muted}`}>Lộ trình các điểm chúc Tết:</span>
         {schedule.stops.map((stop, idx) => (
-          <div key={stop} className={s.row8}>
+          <div key={`${idx}_${stop}`} className={s.row8}>
             <span className={s.stopDot}>
               <span className="t-label-small" style={{ fontWeight: 700 }}>{`${idx + 1}`}</span>
             </span>

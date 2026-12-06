@@ -19,21 +19,26 @@ import { CLOUD_COLLECTIONS, createCloudSync, FirestoreClanMappers } from './clou
 
 const emptyDb = (): ClanDb => ({ members: [], relationships: [], tetSchedules: [], supportRequests: [], knowledge: [] });
 
-const makeRepo = (initial?: Partial<ClanDb>): ClanRepository => ({
-  db: createStore<ClanDb>({ ...emptyDb(), ...initial }),
-  getUpcomingMemorials: () => notUsed(),
-  findMemberAndRelation: () => notUsed(),
-  getTetSchedules: () => notUsed(),
-  createTetSchedule: () => notUsed(),
-  updateTetRsvp: () => notUsed(),
-  searchMentors: () => notUsed(),
-  getSupportRequests: () => notUsed(),
-  createSupportRequest: () => notUsed(),
-  toggleSupportRequestResolved: () => notUsed(),
-  upsertMember: () => notUsed(),
-  upsertRelationship: () => notUsed(),
-  searchNgoTocHistory: () => notUsed(),
-});
+const makeRepo = (initial?: Partial<ClanDb>): ClanRepository & { persistSpy: () => void } => {
+  const persistSpy = vi.fn();
+  return {
+    db: createStore<ClanDb>({ ...emptyDb(), ...initial }),
+    persist: persistSpy,
+    persistSpy,
+    getUpcomingMemorials: () => notUsed(),
+    findMemberAndRelation: () => notUsed(),
+    getTetSchedules: () => notUsed(),
+    createTetSchedule: () => notUsed(),
+    updateTetRsvp: () => notUsed(),
+    searchMentors: () => notUsed(),
+    getSupportRequests: () => notUsed(),
+    createSupportRequest: () => notUsed(),
+    toggleSupportRequestResolved: () => notUsed(),
+    upsertMember: () => notUsed(),
+    upsertRelationship: () => notUsed(),
+    searchNgoTocHistory: () => notUsed(),
+  };
+};
 
 const notUsed = (): never => {
   throw new Error('Không dùng trong test CloudSync');
@@ -66,6 +71,7 @@ function makeFakeFirestore(docSets: Record<string, DocSnapshotLike[]> = {}) {
 
   const firestore: FirestoreLike = {
     collection: (name) => makeQuery({ name, wheres: [], limitCount: null }),
+    getDoc: async () => null,
     setDoc: async (collection, id, data, opts) => {
       setDocs.push({ collection, id, data: { ...data }, merge: opts?.merge === true });
     },
@@ -250,6 +256,8 @@ describe('createCloudSync.start', () => {
     // Doc lỗi (thiếu full_name) → bỏ qua, db giữ nguyên
     membersCb([{ id: 'm_loi', data: () => ({ generation: 9 }) }], null);
     expect(repo.db.get().members.map((m) => m.id)).toEqual(['m_be', 'm_anh', 'm_hi']);
+    // Mỗi lô merge hợp lệ → persist localStorage đúng 1 lần
+    expect(repo.persistSpy).toHaveBeenCalledTimes(1);
   });
 
   it('stop() gỡ hết listener; start cùng uid lần 2 không đăng đúp', async () => {

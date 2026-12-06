@@ -372,6 +372,7 @@ export function createController(opts: ControllerOptions = {}): Controller {
     if (member === null) return;
     const updated = repo.updateTetRsvp(scheduleId, member.id, member.fullName, status);
     if (updated === null) return;
+    cloud.onLocalWrite('tetSchedules', updated.id);
     state.set((s) => ({
       messages: s.messages.map((msg) =>
         msg.id === messageId && msg.payload.uiType === 'TET_RSVP_CARD'
@@ -382,7 +383,9 @@ export function createController(opts: ControllerOptions = {}): Controller {
   }
 
   function onToggleSupportResolved(messageId: string, requestId: string): void {
-    if (repo.toggleSupportRequestResolved(requestId) === null) return;
+    const request = repo.toggleSupportRequestResolved(requestId);
+    if (request === null) return;
+    cloud.onLocalWrite('supportRequests', request.id);
     const refreshed = repo.getSupportRequests(state.get().isAdminOrElder);
     state.set((s) => ({
       messages: s.messages.map((msg) =>
@@ -514,6 +517,7 @@ export function createController(opts: ControllerOptions = {}): Controller {
     if (member === null) return;
     const updated = repo.updateTetRsvp(scheduleId, member.id, member.fullName, status);
     if (updated === null) return;
+    cloud.onLocalWrite('tetSchedules', updated.id);
     // Đồng bộ luôn thẻ TET_RSVP_CARD đang mở trong luồng Chat (nếu có)
     state.set((s) => ({
       messages: s.messages.map((msg) =>
@@ -525,7 +529,9 @@ export function createController(opts: ControllerOptions = {}): Controller {
   }
 
   function toggleSupportResolvedDirect(requestId: string): void {
-    if (repo.toggleSupportRequestResolved(requestId) === null) return;
+    const request = repo.toggleSupportRequestResolved(requestId);
+    if (request === null) return;
+    cloud.onLocalWrite('supportRequests', request.id);
     const refreshed = repo.getSupportRequests(state.get().isAdminOrElder);
     state.set((s) => ({
       messages: s.messages.map((msg) =>
@@ -586,12 +592,13 @@ export function createController(opts: ControllerOptions = {}): Controller {
     if (cleanTitle === '') return;
     const stops = stopsText.split(/[,\n→]/).map((s) => s.trim()).filter((s) => s !== '');
     if (stops.length === 0) stops.push('Từ đường Chi họ Ngô');
-    repo.createTetSchedule(
+    const created = repo.createTetSchedule(
       cleanTitle,
       startTimeIso.trim() !== '' ? startTimeIso.trim() : '08:00 • Sáng Mùng 1 Tết',
       stops,
       leaderName.trim() !== '' ? leaderName.trim() : (state.get().activeMember?.fullName ?? 'Trưởng đoàn'),
     );
+    cloud.onLocalWrite('tetSchedules', created.id);
     notify(`Đã lưu tuyến lịch chúc Tết "${cleanTitle}".`);
   }
 
@@ -599,13 +606,14 @@ export function createController(opts: ControllerOptions = {}): Controller {
     const cleanTitle = title.trim();
     if (cleanTitle === '') return;
     const active = state.get().activeMember;
-    repo.createSupportRequest(
+    const created = repo.createSupportRequest(
       cleanTitle,
       description.trim() !== '' ? description.trim() : cleanTitle,
       visibility,
       active?.id ?? 'm_anh_minh',
       active?.fullName ?? 'Ngô Đức Minh',
     );
+    cloud.onLocalWrite('supportRequests', created.id);
     notify('Đã đăng yêu cầu Vòng tròn hỗ trợ.');
   }
 

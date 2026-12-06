@@ -605,7 +605,10 @@ function AddMemberDialog({
   const [isDeceased, setIsDeceased] = useState(false);
   const [lunarDayText, setLunarDayText] = useState('15');
   const [lunarMonthText, setLunarMonthText] = useState('7');
-  const [relatedMemberId, setRelatedMemberId] = useState<string | null>(null);
+  // Khởi tạo = thành viên sống đầu tiên (giống selectedParentId của Kotlin)
+  const [relatedMemberId, setRelatedMemberId] = useState<string | null>(
+    existingMembers.find((m) => !m.isDeceased)?.id ?? null,
+  );
   const [relationType, setRelationType] = useState<RelationType>('FATHER');
 
   // Giống IntOrNull của Kotlin: chuỗi rỗng / không phải số → null

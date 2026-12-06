@@ -74,6 +74,11 @@ export async function createFirestoreAdapter(app: FirebaseApp): Promise<Firestor
 
     return {
       collection: (name) => makeQuery(fs.collection(db, name)),
+      // Doc không tồn tại → null (khớp !snap.exists() của Kotlin)
+      getDoc: async (collection, id) => {
+        const snap = await fs.getDoc(fs.doc(db, collection, id));
+        return snap.exists() ? { id: snap.id, data: () => snap.data() as DocData } : null;
+      },
       setDoc: (collection, id, data, opts) => fs.setDoc(fs.doc(db, collection, id), data, mergeOpts(opts)),
       updateDoc: (collection, id, fields) => fs.updateDoc(fs.doc(db, collection, id), fields),
       writeBatch: () => {

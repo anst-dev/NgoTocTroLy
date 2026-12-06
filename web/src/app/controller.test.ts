@@ -511,7 +511,8 @@ describe('ChatViewModel — thao tác trực tiếp từ tab khác', () => {
   });
 
   it('createTetScheduleDirectly / createSupportRequestDirectly / updateTetRsvpDirect / toggleSupportResolvedDirect / selectActiveMember', async () => {
-    const controller = makeController({ agent: new FakeAgent() });
+    const cloud = new FakeCloud();
+    const controller = makeController({ agent: new FakeAgent(), cloud });
     const agent = controller.agent as FakeAgent;
 
     controller.createTetScheduleDirectly('Tuyến chiều 30 Tết', '', 'Nhà Chú Ba, Nhà Cô Út', '');
@@ -522,6 +523,7 @@ describe('ChatViewModel — thao tác trực tiếp từ tab khác', () => {
     expect(created.startTimeIso).toBe('08:00 • Sáng Mùng 1 Tết');
     expect(created.leaderName).toBe('Ngô Đức Minh'); // fallback activeMember
     expect(controller.state.get().notice).toBe('Đã lưu tuyến lịch chúc Tết "Tuyến chiều 30 Tết".');
+    expect(cloud.writes.some(([c, id]) => c === 'tetSchedules' && id === created.id)).toBe(true);
 
     // Thẻ TET_RSVP_CARD mở khớp scheduleId được đồng bộ khi updateTetRsvpDirect
     agent.reply = msg({ text: 'Lịch chúc Tết', payload: { uiType: 'TET_RSVP_CARD', schedule: created } });
@@ -533,6 +535,7 @@ describe('ChatViewModel — thao tác trực tiếp từ tab khác', () => {
       expect(cardPayload.schedule.participants.some((p) => p.memberId === 'm_anh_minh' && p.status === 'JOINED')).toBe(true);
     }
     expect(controller.repo.getTetSchedules().find((s) => s.id === created.id)?.participants.some((p) => p.memberId === 'm_anh_minh')).toBe(true);
+    expect(cloud.writes.some(([c, id]) => c === 'tetSchedules' && id === created.id)).toBe(true);
 
     controller.createSupportRequestDirectly('Cần xe đưa bà Mai đi khám', '', 'ALL_CLAN');
     expect(controller.state.get().notice).toBe('Đã đăng yêu cầu Vòng tròn hỗ trợ.');
@@ -540,12 +543,14 @@ describe('ChatViewModel — thao tác trực tiếp từ tab khác', () => {
     expect(sup?.createdBy).toBe('m_anh_minh');
     expect(sup?.createdByName).toBe('Ngô Đức Minh');
     expect(sup?.description).toBe('Cần xe đưa bà Mai đi khám'); // mô tả rỗng → dùng tiêu đề
+    expect(cloud.writes.some(([c, id]) => c === 'supportRequests' && sup !== undefined && id === sup.id)).toBe(true);
 
     agent.reply = msg({ text: 'Vòng tròn hỗ trợ', payload: { uiType: 'SUPPORT_CARD', requests: controller.repo.getSupportRequests(true) } });
     controller.sendTextQuery('Yêu cầu hỗ trợ');
     await flush();
     controller.toggleSupportResolvedDirect('sup_2');
     expect(controller.repo.db.get().supportRequests.find((r) => r.id === 'sup_2')?.status).toBe('RESOLVED');
+    expect(cloud.writes.some(([c, id]) => c === 'supportRequests' && id === 'sup_2')).toBe(true);
     const supportPayload = lastMessage(controller).payload;
     if (supportPayload.uiType === 'SUPPORT_CARD') {
       expect(supportPayload.requests.find((r) => r.id === 'sup_2')?.status).toBe('RESOLVED');

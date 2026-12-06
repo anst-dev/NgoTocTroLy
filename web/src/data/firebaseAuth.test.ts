@@ -49,6 +49,7 @@ function makeUserFirestore(initialUsers: DocSnapshotLike[] = []) {
   });
   const firestore: FirestoreLike = {
     collection: () => fakeQuery(),
+    getDoc: async (collection, id) => (collection === 'users' ? holder.users.find((u) => u.id === id) ?? null : null),
     setDoc: async (collection, id, data, opts) => {
       setCalls.push({ collection, id, data: { ...data }, merge: opts?.merge === true });
     },
