@@ -1,0 +1,106 @@
+/* ProfileAdminSheet — các hộp nhóm nền surfaceVariant alpha (0.55 / 0.45 / 0.5) như Kotlin. */
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 0 10px;
+}
+
+.col8 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.row8 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btnRow {
+  display: flex;
+  gap: 8px;
+}
+
+.btnRow > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.group55,
+.group45,
+.group50 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: color-mix(in srgb, var(--surface-variant) 55%, transparent);
+  border-radius: var(--radius-md);
+}
+
+.group45 {
+  background: color-mix(in srgb, var(--surface-variant) 45%, transparent);
+  border-radius: 14px;
+}
+
+.group50 {
+  background: color-mix(in srgb, var(--surface-variant) 50%, transparent);
+  border-radius: 14px;
+}
+
+.divider {
+  height: 1px;
+  margin: 8px 0;
+  background: var(--outline-variant);
+}
+
+/* Hàng chọn danh tính — nền primaryContainer + viền primary khi đang chọn */
+.memberRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  text-align: left;
+}
+
+.memberSelected {
+  border: 1.5px solid var(--primary);
+  background: var(--primary-container);
+}
+
+.memberTexts {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.memberSelected .memberName {
+  font-weight: 700;
+}
+
+.memberMeta {
+  color: var(--on-surface-variant);
+}
+
+.muted {
+  color: var(--on-surface-variant);
+}
+
+.error {
+  color: var(--error);
+}
+
+/* TextButton M3 — chữ primary, căn trái */
+.textBtn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 4px 8px;
+  color: var(--primary);
+  text-align: left;
+}
