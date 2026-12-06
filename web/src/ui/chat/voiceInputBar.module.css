@@ -1,0 +1,91 @@
+/* VoiceInputBar — port của components/VoiceInputBar.kt: 4 quick chips, banner sóng âm, ô nhập, nút PTT. */
+.bar {
+  background: var(--surface);
+  box-shadow: 0 -2px 10px rgba(31, 23, 18, 0.14);
+  padding: 8px 0 calc(10px + var(--safe-bottom));
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
+/* 4 Quick chips cuộn ngang */
+.chipRow {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 14px;
+  scrollbar-width: none;
+}
+.chipRow::-webkit-scrollbar { display: none; }
+
+/* Banner sóng âm khi đang ghi — AnimatedVisibility trượt mở */
+.recordSlot {
+  overflow: hidden;
+  margin: 6px 14px 0;
+  animation: recordIn 220ms var(--ease);
+}
+@keyframes recordIn {
+  from { opacity: 0; max-height: 0; transform: translateY(-4px); }
+  to { opacity: 1; max-height: 120px; }
+}
+.recordBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--primary-container);
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  border-radius: 14px;
+}
+.waveArea { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.wave { display: flex; align-items: center; gap: 4px; height: 22px; flex: none; }
+.waveBar { width: 4px; border-radius: 999px; background: var(--primary); }
+.recordHint { color: var(--on-primary-container); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recordClock { color: var(--primary); font-weight: 700; flex: none; }
+
+/* Hàng nhập + nút PTT */
+.inputRow { display: flex; align-items: center; gap: 10px; padding: 6px 14px 0; }
+.inputField { flex: 1 1 0; min-width: 0; }
+/* Bo góc 24, nền background, cao tối thiểu 54 (khác mặc định của TextField primitive) */
+.inputField > div {
+  width: 100%;
+  min-height: 54px;
+  border-radius: 24px;
+  background: var(--background);
+}
+
+/* Nút Push-to-Talk 68×68 với 2 vòng sóng âm lan tỏa */
+.ptt {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  box-shadow: var(--shadow-2);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 160ms var(--ease), box-shadow 160ms var(--ease), transform 120ms var(--ease);
+}
+.ptt:active { transform: scale(0.96); }
+.pttRecording { background: var(--secondary); box-shadow: var(--shadow-4); }
+.pttRipple {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: pttPulse 1.2s var(--ease) infinite;
+}
+.pttRippleOuter { border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent); }
+.pttRippleInner { border: 2px solid color-mix(in srgb, var(--secondary) 50%, transparent); animation-delay: 180ms; }
+/* Amplitude hiện tại truyền qua biến --amp để sóng lan theo âm lượng */
+@keyframes pttPulse {
+  0% { transform: scale(calc(0.6 + var(--amp, 0.5) * 0.14)); opacity: 0.85; }
+  75% { transform: scale(1.04); opacity: 0.12; }
+  100% { transform: scale(1.04); opacity: 0; }
+}

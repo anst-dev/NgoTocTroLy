@@ -1,0 +1,233 @@
+/* Sơ đồ Gia phả — port của FamilyTreeScreen.kt: canvas pan/zoom + danh sách theo đời + sheet + dialog thêm. */
+.screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--on-surface);
+}
+.toolbar {
+  flex: none;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.divider { flex: none; height: 1px; background: var(--outline-variant); }
+.searchChips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.searchEmpty { color: var(--error); }
+.content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--background);
+}
+.fabWrap {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 3;
+}
+
+/* ── Canvas sơ đồ (pan/zoom) ── */
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background: var(--background);
+}
+.viewport:active { cursor: grabbing; }
+.canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.dotCircle { fill: color-mix(in srgb, var(--outline-variant) 40%, transparent); }
+.bandLine { stroke: color-mix(in srgb, var(--outline-variant) 65%, transparent); stroke-width: 1; }
+.edge {
+  fill: none;
+  stroke: color-mix(in srgb, var(--secondary) 85%, transparent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.edgeDot { fill: color-mix(in srgb, var(--secondary) 85%, transparent); }
+.spouseLine { stroke: var(--primary); stroke-width: 2.8; stroke-linecap: round; }
+.spouseDot { fill: var(--primary); }
+.genLabel {
+  position: absolute;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--secondary) 60%, transparent);
+  border-radius: 10px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  white-space: nowrap;
+}
+.genLabelText { font-weight: 700; }
+
+/* Thẻ thành viên trên sơ đồ (176×108) */
+.node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px;
+  border: 1.2px solid var(--outline);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  color: var(--on-surface);
+  text-align: left;
+}
+.node:active { transform: scale(0.98); }
+.nodeDeceased {
+  border-color: var(--secondary);
+  background: color-mix(in srgb, var(--secondary-container) 45%, transparent);
+}
+.nodeSelf {
+  border: 2.2px solid var(--primary);
+  background: var(--primary-container);
+  box-shadow: var(--shadow-3);
+}
+.nodeHighlighted {
+  border: 2.2px solid var(--tertiary);
+  background: var(--tertiary-container);
+  box-shadow: var(--shadow-3);
+}
+.nodeTop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.nodeNames { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.nodeName { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nodeSubtitle { color: var(--primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nodeBottom { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.nodeTag {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--on-surface-variant);
+}
+.nodeStar { flex: none; color: var(--tertiary); }
+
+/* Gợi ý kéo thả + bộ nút thu/phóng */
+.hint {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--on-surface-variant);
+  pointer-events: none;
+}
+.zoomBar {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--outline);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 95%, transparent);
+  box-shadow: var(--shadow-2);
+}
+
+/* ── Danh sách theo từng đời ── */
+.genList {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 92px;
+}
+.genHeader {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.genHeaderText { font-weight: 700; }
+.genItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  color: var(--on-surface);
+  text-align: left;
+}
+.genItemDeceased { border-color: var(--secondary); }
+.genItemSelf { border-width: 1.6px; }
+.genItemHighlighted { border-width: 1.6px; background: var(--tertiary-container); }
+.genItemTexts { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.genItemName { font-weight: 700; }
+.genItemAddressing { color: var(--primary); }
+.genItemMeta { color: var(--on-surface-variant); }
+
+/* ── Sheet chi tiết thành viên ── */
+.sheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 10px 0;
+}
+.sheetHeader { display: flex; align-items: center; gap: 14px; }
+.sheetHeaderTexts { display: flex; flex-direction: column; min-width: 0; }
+.sheetGen { color: var(--on-surface-variant); }
+.relBox {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px;
+  border-radius: var(--radius-xs);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+.relBoxAddressing { font-weight: 700; }
+.relBoxSummary { opacity: 0.85; }
+.memorialBox {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--surface-variant) 65%, transparent);
+}
+.memorialLunar { font-weight: 700; color: var(--primary); }
+.memorialBio { color: var(--on-surface-variant); }
+.infoLines { display: flex; flex-direction: column; gap: 4px; }
+.actionRow { display: flex; gap: 10px; }
+.actionRow > * { flex: 1; min-width: 0; }
+
+/* ── Dialog thêm thành viên ── */
+.dialogRow { display: flex; gap: 8px; }
+.relationLabel { color: var(--primary); }
+.chipRow {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
