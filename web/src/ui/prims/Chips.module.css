@@ -1,0 +1,23 @@
+/* Chip M3 — Assist và Filter dùng chung khung, khác lớp vỏ. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 8px;
+  white-space: nowrap;
+  color: var(--on-surface);
+  background: color-mix(in srgb, var(--surface-variant) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--outline) 70%, transparent);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), border-color 140ms var(--ease), transform 120ms var(--ease);
+}
+.chip:active:not(:disabled) { transform: scale(0.98); }
+.chip:disabled { opacity: 0.38; }
+.icon { display: inline-flex; color: var(--primary); }
+.filter { background: transparent; border-color: var(--outline); color: var(--on-surface-variant); }
+.filter:not(.filterSelected) .icon { color: var(--on-surface-variant); }
+.filterSelected { background: var(--primary-container); border-color: var(--primary); color: var(--on-primary-container); }
+@media (hover: hover) {
+  .chip:hover:not(:disabled) { border-color: var(--on-surface-variant); }
+}

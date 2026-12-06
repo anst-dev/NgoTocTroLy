@@ -1,0 +1,29 @@
+/* Hàng nút phân đoạn M3 — viền khung + vạch phân cách giữa các lựa chọn. */
+.group {
+  display: flex;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.option {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  min-width: 0;
+  padding: 0 8px;
+  border-left: 1px solid var(--outline);
+  color: var(--on-surface-variant);
+  white-space: nowrap;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), transform 120ms var(--ease);
+}
+.option:first-child { border-left: 0; }
+.option:active { transform: scale(0.98); }
+.optionSelected { background: var(--secondary-container); color: var(--on-secondary-container); }
+.icon { display: inline-flex; flex: none; color: var(--on-surface-variant); }
+.optionSelected .icon { color: var(--primary); }
+@media (hover: hover) {
+  .option:hover:not(.optionSelected) { background: color-mix(in srgb, var(--on-surface) 5%, transparent); }
+}

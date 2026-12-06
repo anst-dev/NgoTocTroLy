@@ -1,0 +1,42 @@
+/* AlertDialog M3 — thẻ giữa màn hình, mở bằng scale + fade nhẹ. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  cursor: pointer;
+  animation: fadeIn 200ms var(--ease);
+}
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-4);
+  animation: pop 180ms var(--ease);
+}
+.card:focus { outline: none; }
+.title { color: var(--on-surface); }
+.content {
+  display: grid;
+  gap: 10px;
+  max-height: 60dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--on-surface);
+}
+.actions { display: flex; justify-content: flex-end; gap: 8px; }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes pop { from { transform: scale(0.96); opacity: 0; } }
