@@ -1,0 +1,53 @@
+# PROGRESS — Ngô Tộc AI Web App / PWA (nhánh `feat/web-app`)
+
+> **File này là nguồn chân truth** cho mọi phiên/lượt chạy (kể cả cron mỗi 30 phút) tiếp tục công việc.
+> Ngôn ngữ làm việc: **tiếng Việt**. Sau mỗi wave hoàn tất: kiểm chứng xanh → `git commit` lên `feat/web-app` (KHÔNG push) → cập nhật lại các ô trạng thái dưới đây.
+
+## 1. Mục tiêu
+Port **100% tính năng** ứng dụng Android (`app/`, Kotlin/Compose) sang **Web App/PWA** (`web/`, Vite 8 + React 19 + TypeScript 5.9 strict + CSS thuần), cài được trên iPhone/Android qua trình duyệt (manifest + service worker + splash iOS). Firebase không kết nối được → chạy chế độ cục bộ với **dummy data** (đã có seed). Không đụng thư mục `app/`.
+
+## 2. Lệnh kiểm chứng (chạy trong `web/`)
+```bash
+npm install            # chỉ khi thiếu node_modules
+npx tsc --noEmit -p .  # typecheck strict (noUnusedLocals/noUnusedParameters)
+npx vitest run         # toàn bộ test
+npm run build          # tsc + vite build (PWA)
+npm run dev            # chạy thử tại http://localhost:5173
+```
+
+## 3. Trạng thái các wave
+
+- [x] **W0 — Khung dự án** (ĐÃ XONG, đã kiểm chứng): `package.json`, `tsconfig.json`, `vite.config.ts` (PWA manifest+workbox), `index.html` (splash + theme inline), `src/domain/types.ts` (hợp đồng dữ liệu), `src/lib/store.ts` + `utils.ts`, `src/app/contracts.ts` (MỌI interface), `src/app/context.tsx`, `src/styles/tokens.css` (design tokens "Sơn mài & Giấy dó"), `src/styles/fonts.css` + `public/fonts/` (Be Vietnam Pro + Merriweather woff2), `src/ui/prims/index.tsx` (stub API primitives), `src/ui/prims/AncestralHallIcon.tsx` (đã triển khai), `src/ui/cards/index.tsx` (stub API 8 rich cards), `src/test/setup.ts`, `scripts/fetch-fonts.mjs`, `assets-src/icon-master.jpg` (icon AI đã duyệt — đẹp, dùng làm master), `.env.example`.
+- [ ] **W1a — Domain core** ← builder 1: `src/domain/lunarCalendar.ts` (← `domain/util/VietnameseLunarCalendar.kt`), `src/domain/kinship.ts` (← `domain/util/KinshipResolver.kt`), `src/domain/treeLayout.ts` (← `ui/tree/FamilyTreeLayout.kt`), `src/domain/seed.ts` (← `data/local/ClanSeedData.kt`) + 4 file test tương ứng `src/domain/*.test.ts`.
+- [ ] **W1b — UI primitives** ← builder 2: toàn bộ `src/ui/prims/` (17 component theo đúng API trong `index.tsx` cũ) + `src/dev/preview.html|tsx` + `src/ui/prims/prims.test.tsx`.
+- [ ] **W1c — Platform** ← builder 3: `src/platform/{tts,recorder,speechRecognition,intents,pwa,theme,viewport,notify}.ts` + `src/test/browser.ts` + test trong `src/platform/`.
+- [ ] **W2a — Repository cục bộ + Controller**: `src/data/localRepository.ts` (ClanRepository, sort như DAO Room: members theo (generation, fullName), tet theo startTimeIso, support theo createdAtMillis DESC; persist `localStorage` `ngotoc.db.v1` qua `STORAGE_KEYS`), `src/app/controller.ts` (port ChatViewModel.kt 806 dòng — giữ nguyên từng hàm/mesage tiếng Việt), test `src/app/controller.test.ts` = port 13 test trong `app/src/test/java/com/example/NgoTocFunctionalTest.kt` (fake recorder/tts tương tự file Kotlin; NgoTocApplication/MainActivity không cần).
+- [ ] **W2b — Cloud Firebase (tuỳ chọn, fail-safe)**: `src/data/cloudSync.ts` (FirestoreSyncedClanRepository: snapshot listeners 5 collection, pushDocSafely, seedCloudIfEmpty, mapper như FirestoreClanMappers.kt), `src/data/firebaseAuth.ts` (FirebaseClanAuthRepository: Google + email/password, users/{uid} role), `src/data/firebaseApp.ts` (init từ `import.meta.env.VITE_FIREBASE_*`, thiếu → isConfigured=false), `src/agent/geminiRepository.ts` (FirebaseGeminiAiRepository: 8 function declarations, tool executor, fallback model, fallback local), `src/agent/quotaGuard.ts` (AiUsageGuard: 30/ngày, 5/phút, ≥2s, 500 ký tự, 30s/1MB audio, persist `ngotoc_ai_quota_guard`), `src/agent/localAgent.ts` (PlaceholderClanAiRepository — định tuyến keyword→tool CHÍNH XÁC theo AiRepository.kt) + test `src/agent/*.test.ts`, `src/data/*.test.ts`. LƯU Ý: nếu `firebase` không kết nối được lúc dev/E2E thì mọi thứ vẫn chạy cục bộ (dummy data) — bắt buộc try/catch quanh mọi init.
+- [ ] **W2c — Rich Cards**: `src/ui/cards/` port RichCardsClan.kt + RichCardsCommunity.kt (8 card + RichCardRenderer) + test.
+- [ ] **W2d — Màn hình**: `src/ui/chat/*` (ChatScreen.kt + VoiceInputBar.kt: chips, PTT sóng âm, banner AI mẫu, typing), `src/ui/tree/*` (FamilyTreeScreen.kt: canvas zoom/pan + danh sách theo đời + sheet chi tiết + dialog thêm), `src/ui/clan/*` (ClanDirectoryScreen.kt: 5 mục), `src/ui/shell/*` (NgoTocAppShell.kt: TopBar thương hiệu, NavigationBar/Rail 3 tab, ProfileAdminSheet.kt, sheet cài PWA) + `src/main.tsx` (App hoàn chỉnh: provider, hash routing /#/chat|tree|clan, applyTheme/applyTextScale/useVisualViewport, installBrowserMocks không cần ở prod) + test.
+- [x] **W3 — Tài sản PWA** (ĐÃ XONG): `scripts/make-icons.mjs` (sharp cắt từ `assets-src/icon-master.jpg`: icon-192/512, maskable-512 với nền tràn an toàn, apple-touch-icon 180, favicon-32, favicon.svg) → `public/icons/`, `public/splash/*.png` (13 kích thước khớp index.html), kiểm tra `npm run build` sinh `manifest.webmanifest` + `sw.js`. Đã sinh xong (icon-192/512, maskable, apple-touch 180, favicon-32+svg, 13 splash bo góc bóng). firebase.json đã trỏ hosting → web/dist (header no-cache sw.js, immutable woff2).
+- [ ] **W4 — Review + sửa lỗi**: subagent reviewer đối chiếu web↔Android (chuỗi tiếng Việt nguyên văn, logic, privacy); sửa P0/P1.
+- [ ] **W5 — E2E trình duyệt thật** (browser-use): dev server, mobile viewport 390×844: chat 4 chips, thêm thành viên qua thẻ xác nhận, RSVP, sơ đồ cây zoom, dark/chữ lớn; desktop 1280×800 rail; kiểm tra PWA manifest; snapshot `npm run build` + preview 4173.
+- [ ] **W6 — Commit cuối + audit parity** đối chiếu mục 4 bên dưới từng dòng → cập nhật file này thành "ĐÃ HOÀN TẤT TOÀN BỘ".
+
+## 4. Checklist parity 100% (audit cuối — nguồn: brief Android + mã Kotlin)
+Chat-first: 1 màn hình hội thoại; TopBar (logo từ đường, tên + "Xin chào, X", toggle TTS "Đọc/Tắt", nút Hồ sơ); 4 Quick chips (📅 Giỗ sắp tới | 🧧 Lịch chúc Tết | 🤝 Tìm Mentor | 📜 Nghe lịch sử họ Ngô); PTT mic lớn sóng âm (.m4a → giờ là MediaRecorder web, gửi Gemini audio nếu online, fallback trung thực); 8 ui_type rich cards (TEXT, MEMORIAL_CARD ghi nguồn + Maps, MEMBER_CARD xưng hô + Gọi/Zalo, TET_RSVP_CARD Tham gia/Bận/Zalo, MENTOR_LIST_CARD, SUPPORT_CARD badge riêng tư, HISTORY_STORY_CARD bắt buộc dòng "Nguồn: Hội đồng Họ Ngô Việt Nam (ngotoc.vn)" + nút bài gốc, CONFIRM_WRITE_CARD Human-in-the-Loop); chống bịa đặt (không tìm thấy → trả lời rõ, không suy diễn); 3 tab (Trợ lý AI / Sơ đồ cây / Chi họ) + NavigationRail ≥680px; Sơ đồ cây (canvas pan/zoom 0.5–1.75, chip kết quả tìm kiếm, nhãn Đời, zoom ±/reset, FAB thêm thành viên, sheet chi tiết: xưng hô/giỗ Âm-Dương/tiểu sử/Gọi/Zalo/Maps/Đặt làm tôi/Hỏi AI, danh sách theo đời, dialog thêm gắn quan hệ); Chi họ 5 mục (Ngày giỗ/Chúc Tết/Mentor/Hỗ trợ/Lịch sử, dialog tạo Tết + Hỗ trợ, lọc mentor theo lĩnh vực, lọc tri thức theo chuyên mục, nghe kể chuyện TTS); ProfileAdminSheet (chữ lớn +18%, toggle Admin/Bô lão, chọn 5 danh tính, quick tools draft, Google/Email đăng nhập-đăng ký-đăng xuất, Đồng bộ Cloud, trạng thái 2 tầng + Gemini); Welcome message + AI notice banner + typing indicator + Snackbar; chống hallucination; 2 tầng tách biệt (Tầng 1 ngotoc.vn không bao giờ lộ SĐT Tầng 2 — có test); quota guard 30/ngày-5/phút-2s-500 ký tự-30s/1MB; theme sáng/tối + chữ lớn; mọi chuỗi tiếng Việt GIỐNG HỆT Android.
+
+## 5. Quy tắc làm việc (bắt buộc với mọi builder)
+1. **Chỉ sửa file thuộc wave mình** (liệt kê ở trên); lỗi typecheck ở file ngoài phạm vi → bỏ qua (agent khác đang sửa).
+2. Port Kotlin → TS: chia nguyên Kotlin `/` = `Math.trunc(a/b)` (phân biệt chỗ dùng `floor`); regex JS thêm cờ `g`; `localeCompare` CẤM (so sánh `<`/`>`); sort JS ổn định; `System.currentTimeMillis()` = `Date.now()`; chuỗi tiếng Việt nguyên văn từng dấu câu.
+3. Strict: không `any`, không `@ts-ignore`, không `console.log`, không thêm dependency, không đổi cấu hình (package.json/tsconfig/vite.config).
+4. Màu chỉ qua biến `tokens.css`; chữ qua class `.t-*`; min-height (không height cứng); vùng chạm ≥44px; `<button>` thật; CSS Modules; lucide-react KHÔNG có icon `Temple` (dùng `AncestralHallIcon`).
+5. Test Vitest + @testing-library/react (`src/test/setup.ts` đã nạp jest-dom). Mock Web API qua `vi.stubGlobal`.
+6. Android tham chiếu tại `app/src/main/java/com/example/` + test `app/src/test/java/com/example/` — CHỈ ĐỌC.
+7. Xong wave: typecheck + test xanh trong phạm vi → báo cáo (đã tạo/sửa, typecheck, test, nghi ngờ).
+
+## 6. Subagent
+- `builder` (GLM-5.3-Flash, thoughtLevel high) — triển khai theo ownership. `reviewer` (cùng model) — chỉ đọc, báo P0/P1/P2 kèm `file:dòng`.
+- Nếu Agent tool của phiên không có type `builder`/`reviewer`: tự thực hiện công việc trực tiếp theo đúng phạm vi wave.
+
+## 7. Ghi chú môi trường
+- Windows, Git Bash. Workspace: `C:/Users/quhuy/Documents/CANHAN/ý tưởng/NgoTocTroLy` (tên có dấu + khoảng trắng → LUÔN dùng ngoặc kép).
+- Đã cài: node 26, npm 11; `web/node_modules` đầy đủ (vite 8.4.1, vitest 5.1.2, tsc 5.9.3, firebase 13.4, @firebase/ai 3.1, lucide-react 1.88, sharp 0.35.6 hoạt động).
+- Firebase thật CHƯA cấu hình (`web/.env` không tồn tại) → ứng dụng PHẢI chạy đầy đủ ở chế độ cục bộ; các module Firebase phải nạp động + try/catch để không vỡ khi thiếu env.
+- Cron giám sát 30 phút đang hoạt động (automation-7809b539-c2b9-45f8-a5eb-cda7770e4cb7): mỗi lượt kiểm tra phiên chính còn làm việc không (thay đổi file <8 phút / server dev chạy) → nhường; không thì tiếp tục wave kế tiếp theo file này; hết hạn mức → dừng an toàn; hoàn tất → CronPauseSelf.
