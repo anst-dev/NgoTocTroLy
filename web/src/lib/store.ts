@@ -17,6 +17,13 @@ export function createStore<T extends object>(initial: T): Store<T> {
     get: () => state,
     set: (patch) => {
       const next = typeof patch === 'function' ? patch(state) : patch;
+      // State dạng mảng (VD: hàng chờ đóng góp) → thay nguyên khối, không spread
+      if (Array.isArray(state) && Array.isArray(next)) {
+        if (state.length === next.length && state.every((v, i) => Object.is(v, next[i]))) return;
+        state = next as T;
+        listeners.forEach((fn) => fn());
+        return;
+      }
       let changed = false;
       for (const key in next) {
         if (!Object.is(next[key], state[key])) {
@@ -25,7 +32,7 @@ export function createStore<T extends object>(initial: T): Store<T> {
         }
       }
       if (!changed) return;
-      state = { ...state, ...next };
+      state = { ...state, ...next } as T;
       listeners.forEach((fn) => fn());
     },
     subscribe: (listener) => {
