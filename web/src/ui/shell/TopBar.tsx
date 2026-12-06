@@ -14,6 +14,7 @@ const TITLE_BY_TAB: Record<AppTab, string> = {
   CHAT: 'Ngô Tộc AI',
   TREE: 'Sơ đồ Gia phả Họ Ngô',
   DIRECTORY: 'Tiện ích Chi họ Ngô',
+  CONTRIBUTE: 'Đóng góp cho dòng họ',
 };
 
 export function TopBar(): ReactNode {

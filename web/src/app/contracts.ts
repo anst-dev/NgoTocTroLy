@@ -23,7 +23,7 @@ import type {
 
 // ───────────────────────── App state ─────────────────────────
 
-export type AppTab = 'CHAT' | 'TREE' | 'DIRECTORY';
+export type AppTab = 'CHAT' | 'TREE' | 'DIRECTORY' | 'CONTRIBUTE';
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ClanUserRole = 'MEMBER' | 'ADMIN_ELDER';
 

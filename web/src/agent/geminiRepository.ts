@@ -20,6 +20,7 @@ import {
 import { uid } from '../lib/utils';
 import { createLocalAgent } from './localAgent';
 import { createInMemoryQuotaGuard } from './quotaGuard';
+import type { GeminiChatLike, GeminiPartLike } from './voiceContribution';
 
 /** Đặc tả System Prompt — nguyên văn NgoTocAgentContract.SYSTEM_PROMPT (AiRepository.kt). */
 export const SYSTEM_PROMPT = `Bạn là Trợ lý Gia phả & Lịch sử Họ Ngô (Ngô Tộc AI), nói tiếng Việt trang trọng, ấm áp, dễ hiểu với người lớn tuổi.
@@ -186,6 +187,31 @@ const defaultChatFactory: GeminiChatFactory = async (model, systemPrompt) => {
     },
   };
 };
+
+/**
+ * Factory chat Gemini "độc lập" cho bot đóng góp giọng nói (tab Đóng góp):
+ * không tools, không đụng phiên chat của Trợ lý — chỉ gửi audio + system prompt, chờ JSON.
+ */
+export function createStandaloneVoiceChatFactory(): (systemPrompt: string) => Promise<GeminiChatLike> {
+  return async (systemPrompt) => {
+    const app = configuredApp;
+    if (!app) throw new Error('Firebase AI Logic chưa cấu hình');
+    const aiModule = await import('firebase/ai');
+    const ai = aiModule.getAI(app, { backend: new aiModule.GoogleAIBackend() });
+    const generativeModel = aiModule.getGenerativeModel(ai, {
+      model: DEFAULT_PRIMARY_MODEL,
+      systemInstruction: systemPrompt,
+    });
+    const session = generativeModel.startChat();
+    return {
+      async sendMessage(input) {
+        const parts: GeminiPartLike[] = typeof input === 'string' ? [{ text: input }] : input;
+        const request = parts.map((part) => toSdkPart(part.inlineData ? { inlineData: part.inlineData } : { text: part.text ?? '' }));
+        return readReply(await session.sendMessage(request));
+      },
+    };
+  };
+}
 
 // ───────────────────────── Tạo agent Gemini ─────────────────────────
 

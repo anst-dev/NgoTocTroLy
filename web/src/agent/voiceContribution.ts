@@ -103,7 +103,7 @@ export function parseTranscriptToDraft(transcript: string, members: Member[]): P
   }
   if (relationType !== null && relationIndex > -1) {
     const rest = text.slice(relationIndex);
-    const nameEnd = rest.search(/(?:số\s*điện\s*thoại|sdt|,\s*|đời|doi|sống\s|quê\s|ngày\s*giỗ|làm\s|nghề\s|$)/i);
+    const nameEnd = rest.search(/(?:số\s*điện\s*thoại|sdt|,\s*|\sở\s|đời|doi|sống\s|quê\s|ngày\s*giỗ|làm\s|nghề\s|$)/i);
     const relationName = normalizeSpace(nameEnd > 0 ? rest.slice(0, nameEnd) : rest).replace(CALLING_TITLES, '');
     if (relationName.length >= 2) {
       const resolved = findMatchingMembers(relationName, members)[0];
@@ -118,7 +118,7 @@ export function parseTranscriptToDraft(transcript: string, members: Member[]): P
   }
 
   // 5. Nơi ở / Nghề nghiệp
-  const locMatch = firstMatch(/(?:sống\s*(?:ở|tại)|quê\s*(?:ở|tại)|\bở\b)\s+([^,.;]+)/i, text);
+  const locMatch = firstMatch(/(?:sống\s*(?:ở|tại)|quê\s*(?:ở|tại)|\sở\s)\s*([^,.;]+)/i, text);
   if (locMatch) fields.location = normalizeSpace(locMatch[1]);
   const occMatch = firstMatch(/(?:làm\s*(?:nghề)?|nghề)\s+([^,.;]+)$/i, text);
   if (occMatch) fields.occupation = normalizeSpace(occMatch[1]);

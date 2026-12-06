@@ -15,13 +15,16 @@ import {
   Database,
   Download,
   HeartHandshake,
+  Inbox,
   ListPlus,
   LogOut,
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
 import { useApp, useAppState, useDb, usePrefs } from '../../app/context';
+import { getContributionStore } from '../../data/contributionStore';
 import { isStandalone, useInstallPrompt } from '../../platform/pwa';
+import { useStore } from '../../lib/store';
 import { Button, InfoRow, Sheet, SwitchRow, TextField } from '../prims';
 import s from './profilesheet.module.css';
 
@@ -31,6 +34,9 @@ export function ProfileSheet(): ReactNode {
   const prefs = usePrefs();
   const db = useDb();
   const { canInstall, ios, install } = useInstallPrompt();
+  // Số bản đóng góp đang chờ Ban trị sự duyệt (hàng chờ cục bộ)
+  const contributionsStore = getContributionStore();
+  const waitingReview = useStore(contributionsStore, (list) => list.filter((c) => c.status === 'PENDING').length);
 
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [nameInput, setNameInput] = useState('');
@@ -135,6 +141,22 @@ export function ProfileSheet(): ReactNode {
           >
             Thêm thành viên gia phả mới (Xác nhận)
           </Button>
+          {state.isAdminOrElder && (
+            <Button
+              variant="outlined"
+              block
+              icon={<Inbox size={18} strokeWidth={2} aria-hidden="true" />}
+              testId="review_contributions_btn"
+              style={{ minHeight: 48 }}
+              onClick={() => {
+                controller.setProfileSheetVisible(false);
+                controller.selectTab('CONTRIBUTE');
+                controller.notify('Đã mở hàng chờ đóng góp — mời Ban trị sự duyệt giúp.');
+              }}
+            >
+              {`Duyệt đóng góp (${waitingReview} chờ duyệt)`}
+            </Button>
+          )}
         </div>
 
         {/* Tài khoản Cloud & Đồng bộ Firebase */}

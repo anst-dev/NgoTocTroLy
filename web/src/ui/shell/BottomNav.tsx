@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { LayoutGrid, MessageCircle, Network } from 'lucide-react';
+import { LayoutGrid, MessageCircle, Network, UserPlus } from 'lucide-react';
 import type { AppTab } from '../../app/contracts';
 import { useApp, useAppState } from '../../app/context';
 import s from './bottomnav.module.css';
@@ -13,6 +13,7 @@ const TABS: readonly { tab: AppTab; label: string; Icon: typeof MessageCircle; t
   { tab: 'CHAT', label: 'Trợ lý AI', Icon: MessageCircle, testId: 'nav_tab_chat' },
   { tab: 'TREE', label: 'Sơ đồ cây', Icon: Network, testId: 'nav_tab_tree' },
   { tab: 'DIRECTORY', label: 'Chi họ', Icon: LayoutGrid, testId: 'nav_tab_directory' },
+  { tab: 'CONTRIBUTE', label: 'Đóng góp', Icon: UserPlus, testId: 'nav_tab_contribute' },
 ];
 
 const EXPANDED_QUERY = '(min-width: 1100px)';

@@ -12,13 +12,14 @@ import { Snackbar } from './ui/prims';
 import { ChatPaneContent } from './ui/chat/ChatScreen';
 import { TreeScreen } from './ui/tree/TreeScreen';
 import { ClanScreen } from './ui/clan/ClanScreen';
+import { ContributeScreen } from './ui/contribute/ContributeScreen';
 import { AppNav, useWindowSizeClass } from './ui/shell/BottomNav';
 import { ProfileSheet } from './ui/shell/ProfileSheet';
 import { TopBar } from './ui/shell/TopBar';
 import s from './app.module.css';
 
-const HASH_BY_TAB: Record<AppTab, string> = { CHAT: '#/chat', TREE: '#/tree', DIRECTORY: '#/clan' };
-const TAB_BY_HASH: Record<string, AppTab> = { '#/chat': 'CHAT', '#/tree': 'TREE', '#/clan': 'DIRECTORY' };
+const HASH_BY_TAB: Record<AppTab, string> = { CHAT: '#/chat', TREE: '#/tree', DIRECTORY: '#/clan', CONTRIBUTE: '#/contribute' };
+const TAB_BY_HASH: Record<string, AppTab> = { '#/chat': 'CHAT', '#/tree': 'TREE', '#/clan': 'DIRECTORY', '#/contribute': 'CONTRIBUTE' };
 
 export default function App(): ReactNode {
   const controller = useApp();
@@ -52,6 +53,7 @@ export default function App(): ReactNode {
           {tab === 'CHAT' && <ChatPaneContent />}
           {tab === 'TREE' && <TreeScreen />}
           {tab === 'DIRECTORY' && <ClanScreen />}
+          {tab === 'CONTRIBUTE' && <ContributeScreen />}
         </main>
       </div>
       {sizeClass === 'compact' && <AppNav rail={false} />}
