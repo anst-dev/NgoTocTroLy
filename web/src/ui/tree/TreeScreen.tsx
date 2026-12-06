@@ -337,6 +337,8 @@ function TreeCanvas({
           <TreeMemberNodeCard
             key={node.member.id}
             member={node.member}
+            x={node.x}
+            y={node.y}
             isSelf={node.member.id === activeMemberId}
             isHighlighted={highlightedIds.has(node.member.id)}
             onClick={() => onNodeClicked(node.member)}
@@ -373,11 +375,16 @@ function TreeCanvas({
 
 function TreeMemberNodeCard({
   member,
+  x,
+  y,
   isSelf,
   isHighlighted,
   onClick,
 }: {
   member: Member;
+  /** Tọa độ trong canvas (dp = px CSS) — khớp đường nối SVG cùng hệ tọa độ. */
+  x: number;
+  y: number;
   isSelf: boolean;
   isHighlighted: boolean;
   onClick: () => void;
@@ -395,7 +402,14 @@ function TreeMemberNodeCard({
     isHighlighted ? ` ${s.nodeHighlighted}` : ''
   }`;
   return (
-    <button type="button" data-testid={`tree_node_${member.id}`} data-node-id={member.id} className={cls} onClick={onClick}>
+    <button
+      type="button"
+      data-testid={`tree_node_${member.id}`}
+      data-node-id={member.id}
+      className={cls}
+      style={{ left: x, top: y, width: 176, height: 108 }}
+      onClick={onClick}
+    >
       <span className={s.nodeTop}>
         <MemberAvatar member={member} size={30} />
         <span className={s.nodeNames}>
