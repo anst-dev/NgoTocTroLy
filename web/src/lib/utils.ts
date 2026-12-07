@@ -16,3 +16,13 @@ export function uid(): string {
     return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
   });
 }
+
+/**
+ * Địa chỉ trang cá nhân Facebook → URL chuẩn (thiếu https:// thì bổ sung).
+ * Không nhận ra trang Facebook (rỗng, chỉ là tên tài khoản, link Zalo, chỉ có tên miền…) → null.
+ */
+export function facebookProfileUrl(raw: string | undefined): string | null {
+  const value = (raw ?? '').trim();
+  if (!/^(?:https?:\/\/)?(?:www\.|m\.|web\.)?(?:facebook\.com|fb\.com|fb\.me)\/\S+$/i.test(value)) return null;
+  return /^https?:\/\//i.test(value) ? value : `https://${value}`;
+}

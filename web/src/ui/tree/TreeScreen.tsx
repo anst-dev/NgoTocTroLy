@@ -1,6 +1,7 @@
 /**
  * Sơ đồ Gia phả — port của ui/tree/FamilyTreeScreen.kt:
- * canvas pan/zoom + danh sách theo đời + sheet chi tiết + dialog thêm thành viên.
+ * canvas pan/zoom + danh sách theo đời + sheet chi tiết + dialog thêm thành viên,
+ * kèm Danh bạ Gia tộc nằm luôn cạnh cây (iPad / máy tính) hoặc dưới cây (điện thoại).
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
@@ -21,17 +22,35 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { Button, Dialog, Fab, FilterChip, IconButton, MemberAvatar, Segmented, Sheet, SwitchRow, TextField } from '../prims';
-import { findMatchingMembers, resolveRelation } from '../../domain/kinship';
+import { normalizeVietnamese, resolveRelation } from '../../domain/kinship';
 import { formatSolarVietnamese, nextMemorialOccurrence } from '../../domain/lunarCalendar';
-import { buildTreeLayout } from '../../domain/treeLayout';
+import { buildTreeLayout, TREE_NODE_SIZE } from '../../domain/treeLayout';
 import type { FamilyTreeGraphLayout } from '../../domain/treeLayout';
 import type { Member, RelationType, Relationship } from '../../domain/types';
 import type { AddMemberInput } from '../../app/contracts';
 import { useApp, useAppState, useDb } from '../../app/context';
-import { dialPhone, openGoogleMaps, openZalo } from '../../platform/intents';
+import { facebookProfileUrl } from '../../lib/utils';
+import { dialPhone, openFacebook, openGoogleMaps, openZalo } from '../../platform/intents';
+import { DirectoryView, matchesDirectoryQuery } from './DirectoryView';
 import s from './tree.module.css';
 
 type TreeDisplayMode = 'DIAGRAM' | 'GENERATION_LIST';
+
+/** Theo dõi một media query (SSR/jsdom không có matchMedia → false). */
+function useMediaQuery(query: string): boolean {
+  const compute = (): boolean => typeof matchMedia === 'function' && matchMedia(query).matches;
+  const [matches, setMatches] = useState(compute);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const mql = matchMedia(query);
+    const onChange = (): void => setMatches(mql.matches);
+    mql.addEventListener?.('change', onChange);
+    return () => {
+      mql.removeEventListener?.('change', onChange);
+    };
+  }, [query]);
+  return matches;
+}
 
 const RELATION_OPTIONS: readonly [RelationType, string][] = [
   ['FATHER', 'Con của Cha'],
@@ -48,16 +67,52 @@ export function TreeScreen(): ReactNode {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
+  // Danh bạ nằm luôn trong màn này:
+  //  - iPad / máy tính (≥900px): khung danh bạ bên phải cây.
+  //  - iPad dọc (600–899px, đủ cao): cây ở trên, danh bạ mở sẵn ở dưới.
+  //  - Điện thoại: thanh "Gọi nhanh" dưới cây; bấm tiêu đề hoặc gõ tìm kiếm → mở danh sách đầy đủ (cây tạm ẩn).
+  const wideLayout = useMediaQuery('(min-width: 900px)');
+  const splitLayout = useMediaQuery('(min-width: 600px) and (max-width: 899px) and (min-height: 640px)');
+  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number } | null>(null);
+  // Danh bạ đang mở chỉ vì có từ khóa tìm kiếm mà người dùng bấm thu gọn → tạm thu (cây vẫn tô sáng kết quả)
+  const [searchDockDismissed, setSearchDockDismissed] = useState(false);
+  const searching = searchQuery.trim() !== '';
+  const directoryExpanded = wideLayout || splitLayout || directoryOpen || (searching && !searchDockDismissed);
+  const treeHidden = !wideLayout && !splitLayout && directoryExpanded;
 
+  // Đổi từ khóa → danh bạ mở lại theo kết quả tìm kiếm
+  useEffect(() => {
+    setSearchDockDismissed(false);
+  }, [searchQuery]);
+
+  /** Điện thoại: mở / thu danh bạ. Đang mở chỉ vì từ khóa tìm → thu về cây (giữ từ khóa). */
+  const toggleDirectory = (): void => {
+    if (searching && !searchDockDismissed) setSearchDockDismissed(true);
+    else setDirectoryOpen((v) => !v);
+  };
+
+  // Một ô tìm kiếm dùng chung: cây tô sáng người khớp, danh bạ lọc đúng những người đó
+  const normalizedQuery = normalizeVietnamese(searchQuery);
   const matchedIds = useMemo(
     () =>
-      searchQuery.trim() === ''
+      normalizedQuery === ''
         ? new Set<string>()
-        : new Set(findMatchingMembers(searchQuery, db.members).map((m) => m.id)),
-    [searchQuery, db.members],
+        : new Set(db.members.filter((m) => matchesDirectoryQuery(m, normalizedQuery)).map((m) => m.id)),
+    [normalizedQuery, db.members],
+  );
+  // Người vừa chọn từ danh bạ được tô nổi trên cây (kể cả khi không thuộc kết quả tìm kiếm)
+  const highlightedIds = useMemo(
+    () => (focusRequest !== null && !matchedIds.has(focusRequest.id) ? new Set([...matchedIds, focusRequest.id]) : matchedIds),
+    [matchedIds, focusRequest],
   );
   const layout = useMemo(() => buildTreeLayout(db.members, db.relationships), [db.members, db.relationships]);
-  const matchingMembers = useMemo(() => db.members.filter((m) => matchedIds.has(m.id)), [db.members, matchedIds]);
+
+  /** Chọn người từ danh bạ → mở hồ sơ và đưa thẻ của người đó về giữa sơ đồ. */
+  const openFromDirectory = (member: Member): void => {
+    setSelectedMember(member);
+    setFocusRequest({ id: member.id, nonce: Date.now() });
+  };
 
   return (
     <div className={s.screen}>
@@ -65,7 +120,7 @@ export function TreeScreen(): ReactNode {
         <TextField
           value={searchQuery}
           onChange={setSearchQuery}
-          placeholder="Tìm tên hoặc biệt danh trong cây…"
+          placeholder="Tìm người trong gia phả…"
           leadingIcon={<Search size={20} strokeWidth={2} aria-hidden />}
           trailingIcon={
             searchQuery !== '' ? (
@@ -84,46 +139,49 @@ export function TreeScreen(): ReactNode {
           testId="tree_mode_toggle"
           ariaLabel="Chế độ hiển thị sơ đồ gia phả"
         />
-        {searchQuery.trim() !== '' &&
-          (matchingMembers.length === 0 ? (
-            <p className={`t-body-small ${s.searchEmpty}`}>{`Không tìm thấy thành viên khớp "${searchQuery}".`}</p>
-          ) : (
-            <div className={s.searchChips}>
-              {matchingMembers.map((m) => (
-                <FilterChip key={m.id} selected onClick={() => setSelectedMember(m)}>
-                  {`${m.fullName} (Đời ${m.generation})`}
-                </FilterChip>
-              ))}
-            </div>
-          ))}
       </div>
       <div className={s.divider} />
 
       <div className={s.content}>
-        {displayMode === 'DIAGRAM' ? (
-          <TreeCanvas
-            layout={layout}
-            activeMemberId={state.activeMember?.id ?? null}
-            highlightedIds={matchedIds}
-            onNodeClicked={setSelectedMember}
-          />
-        ) : (
-          <GenerationalMemberList
-            members={db.members}
-            relationships={db.relationships}
-            activeMember={state.activeMember}
-            highlightedIds={matchedIds}
-            onMemberClicked={setSelectedMember}
-          />
-        )}
-        <div className={s.fabWrap}>
-          <Fab
-            testId="tree_add_member_fab"
-            icon={<Plus size={22} strokeWidth={2} aria-hidden />}
-            label="Thêm thành viên"
-            onClick={() => setShowAddDialog(true)}
-          />
+        <div
+          className={`${s.treePane}${treeHidden ? ` ${s.treePaneHidden}` : ''}`}
+          data-testid="tree_pane"
+        >
+          {displayMode === 'DIAGRAM' ? (
+            <TreeCanvas
+              layout={layout}
+              activeMemberId={state.activeMember?.id ?? null}
+              highlightedIds={highlightedIds}
+              focusRequest={focusRequest}
+              hidden={treeHidden}
+              onNodeClicked={setSelectedMember}
+            />
+          ) : (
+            <GenerationalMemberList
+              members={db.members}
+              relationships={db.relationships}
+              activeMember={state.activeMember}
+              highlightedIds={highlightedIds}
+              onMemberClicked={setSelectedMember}
+            />
+          )}
+          <div className={s.fabWrap}>
+            <Fab
+              testId="tree_add_member_fab"
+              icon={<Plus size={22} strokeWidth={2} aria-hidden />}
+              label={wideLayout ? 'Thêm thành viên' : undefined}
+              ariaLabel="Thêm thành viên"
+              onClick={() => setShowAddDialog(true)}
+            />
+          </div>
         </div>
+        <DirectoryView
+          members={db.members}
+          query={searchQuery}
+          open={directoryExpanded}
+          onToggleOpen={wideLayout || splitLayout ? undefined : toggleDirectory}
+          onMemberClicked={openFromDirectory}
+        />
       </div>
 
       {selectedMember && (
@@ -159,6 +217,7 @@ export function TreeScreen(): ReactNode {
 
 // ───────────────────────── Canvas pan/zoom ─────────────────────────
 
+
 interface ViewState {
   x: number;
   y: number;
@@ -168,6 +227,10 @@ interface ViewState {
 const TREE_MIN_SCALE = 0.5;
 const TREE_MAX_SCALE = 1.75;
 const DEFAULT_VIEW: ViewState = { scale: 0.82, x: -40, y: 8 };
+/** Mức thu nhỏ thấp nhất được phép khi tự căn cả gia phả vừa khung: nhỏ hơn nữa thì chữ trong thẻ khó đọc. */
+const FIT_MIN_SCALE = 0.62;
+/** Chiều cao dưới đáy khung cây dành cho bộ thu/phóng + nút thêm (không để thẻ bị che). */
+const CHROME_RESERVE = 72;
 const clampX = (x: number) => Math.min(800, Math.max(-2200, x));
 const clampY = (y: number) => Math.min(600, Math.max(-2200, y));
 const clampScale = (v: number) => Math.min(TREE_MAX_SCALE, Math.max(TREE_MIN_SCALE, v));
@@ -184,19 +247,112 @@ function TreeCanvas({
   layout,
   activeMemberId,
   highlightedIds,
+  focusRequest,
+  hidden,
   onNodeClicked,
 }: {
   layout: FamilyTreeGraphLayout;
   activeMemberId: string | null;
   highlightedIds: ReadonlySet<string>;
+  /** Danh bạ chọn một người → đưa thẻ của người đó về giữa khung nhìn. */
+  focusRequest: { id: string; nonce: number } | null;
+  /** Cây đang bị ẩn (điện thoại mở danh bạ) → chờ hiện lại mới canh giữa, vì lúc ẩn khung có kích thước 0. */
+  hidden: boolean;
   onNodeClicked: (member: Member) => void;
 }): ReactNode {
   const [view, setView] = useState<ViewState>(DEFAULT_VIEW);
+  // Gợi ý kéo chỉ hiện tới lần kéo / cuộn đầu tiên
+  const [hintVisible, setHintVisible] = useState(true);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ pointerId: number; lastX: number; lastY: number; moved: number; target: EventTarget | null } | null>(null);
   const pinch = useRef<{ dist: number; midX: number; midY: number } | null>(null);
+  // true khi người dùng đã tự kéo / thu phóng / chọn người từ danh bạ → không tự căn lại khi khung đổi kích thước
+  const userMoved = useRef(false);
   const memberById = useMemo(() => new Map(layout.nodes.map((n) => [n.member.id, n.member])), [layout]);
+  // Phạm vi các thẻ trên canvas — để đặt góc nhìn mặc định nằm giữa khung
+  const nodeSpan = useMemo(
+    () => ({
+      minX: Math.min(...layout.nodes.map((n) => n.x)),
+      maxX: Math.max(...layout.nodes.map((n) => n.x + TREE_NODE_SIZE.width)),
+      minY: Math.min(...layout.nodes.map((n) => n.y)),
+      maxY: Math.max(...layout.nodes.map((n) => n.y + TREE_NODE_SIZE.height)),
+    }),
+    [layout],
+  );
+  // Nhãn "Đời N" nằm ở đầu trái của đúng hàng đó (thẻ có đỉnh trùng đỉnh hàng) nên đi theo thẻ khi kéo
+  const bandLabelX = useMemo(() => {
+    const map = new Map<number, number>();
+    for (const band of layout.generationBands) {
+      const xs = layout.nodes.filter((n) => n.y === band.y).map((n) => n.x);
+      if (xs.length > 0) map.set(band.generation, Math.min(...xs));
+    }
+    return map;
+  }, [layout]);
+
+  /** Góc nhìn mặc định theo kích thước khung thật: cụm thẻ nằm giữa khung theo chiều ngang. Cả gia phả
+   *  thu vừa chiều cao (và còn trên mức chữ đọc được) thì thu để thấy hết các đời; không vừa thì giữ cỡ mặc định. */
+  const fitDefaultView = (): ViewState => {
+    const viewport = viewportRef.current;
+    const { minX, maxX, minY, maxY } = nodeSpan;
+    if (!viewport || viewport.clientWidth <= 0 || !Number.isFinite(minX)) return DEFAULT_VIEW;
+    const fitScale = (viewport.clientHeight - CHROME_RESERVE) / (maxY - minY);
+    const scale = fitScale >= FIT_MIN_SCALE ? Math.min(fitScale, DEFAULT_VIEW.scale) : DEFAULT_VIEW.scale;
+    return {
+      scale,
+      x: clampX((viewport.clientWidth - (maxX - minX) * scale) / 2 - minX * scale),
+      y: DEFAULT_VIEW.y,
+    };
+  };
+
+  // Mở màn (hoặc gia phả đổi) → đặt góc nhìn mặc định
+  useEffect(() => {
+    userMoved.current = false;
+    setView(fitDefaultView());
+  }, [layout, nodeSpan]);
+
+  // Khung cây đổi kích thước (xoay máy, co giãn cửa sổ, điện thoại thu gọn danh bạ) → căn lại góc nhìn,
+  // trừ khi người dùng đã tự kéo / thu phóng (tôn trọng góc nhìn họ đang chọn)
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    let lastWidth = el.clientWidth;
+    let lastHeight = el.clientHeight;
+    const refitIfResized = (): void => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      if (width === lastWidth && height === lastHeight) return;
+      lastWidth = width;
+      lastHeight = height;
+      // Khung đang ẩn (điện thoại mở danh bạ) → không tính
+      if (width === 0 || height === 0 || userMoved.current) return;
+      setView(fitDefaultView());
+    };
+    // ResizeObserver chỉ báo khi trang đang được vẽ → nghe thêm resize của cửa sổ cho chắc
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refitIfResized);
+    observer?.observe(el);
+    window.addEventListener('resize', refitIfResized);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', refitIfResized);
+    };
+  }, [layout, nodeSpan]);
+
+  // Chỉ chạy khi chọn người khác hoặc khi cây hiện lại sau lúc ẩn — KHÔNG chạy khi gia phả (layout) đổi,
+  // để không kéo góc nhìn của người dùng về người đã chọn cũ khi họ đang xem chỗ khác
+  // (effect luôn dùng `layout` của lần render hiện tại nên dữ liệu không cũ)
+  useEffect(() => {
+    if (focusRequest === null || hidden) return;
+    const node = layout.nodes.find((n) => n.member.id === focusRequest.id);
+    const viewport = viewportRef.current;
+    if (!node || !viewport) return;
+    userMoved.current = true;
+    setView((v) => ({
+      ...v,
+      x: clampX(viewport.clientWidth / 2 - (node.x + TREE_NODE_SIZE.width / 2) * v.scale),
+      y: clampY(viewport.clientHeight / 2 - (node.y + TREE_NODE_SIZE.height / 2) * v.scale),
+    }));
+  }, [focusRequest, hidden]);
 
   // Zoom bằng bánh xe chuột quanh con trỏ — cần listener không passive để chặn cuộn trang.
   useEffect(() => {
@@ -204,6 +360,8 @@ function TreeCanvas({
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      setHintVisible(false);
+      userMoved.current = true;
       const rect = el.getBoundingClientRect();
       const factor = Math.exp(-e.deltaY * 0.0015);
       setView((v) => zoomAround(v, factor, e.clientX - rect.left, e.clientY - rect.top));
@@ -250,6 +408,7 @@ function TreeCanvas({
       const top = rect?.top ?? 0;
       setView((v) => zoomAround(v, g.dist / prev.dist, g.midX - left, g.midY - top, g.midX - prev.midX, g.midY - prev.midY));
       pinch.current = g;
+      setHintVisible(false);
       return;
     }
     const d = drag.current;
@@ -259,6 +418,10 @@ function TreeCanvas({
     d.lastX = e.clientX;
     d.lastY = e.clientY;
     d.moved += Math.hypot(dx, dy);
+    if (d.moved >= 6) {
+      setHintVisible(false);
+      userMoved.current = true;
+    }
     // Pan theo pixel màn hình (giống detectTransformGestures của Compose)
     setView((v) => ({ ...v, x: clampX(v.x + dx), y: clampY(v.y + dy) }));
   };
@@ -328,11 +491,15 @@ function TreeCanvas({
             </g>
           ))}
         </svg>
-        {layout.generationBands.map((band) => (
-          <div key={`label_${band.generation}`} className={s.genLabel} style={{ left: 10, top: band.y + 34 }}>
-            <span className={`t-label-medium ${s.genLabelText}`}>{`Đời ${band.generation}`}</span>
-          </div>
-        ))}
+        {layout.generationBands.map((band) => {
+          const labelX = bandLabelX.get(band.generation);
+          // Trên đường phân cách đời, sát thẻ đầu tiên của hàng — không bị cắt ở mép khung nữa
+          return labelX === undefined ? null : (
+            <div key={`label_${band.generation}`} className={s.genLabel} style={{ left: labelX - 4, top: band.y - 34 }}>
+              <span className={`t-label-medium ${s.genLabelText}`}>{`Đời ${band.generation}`}</span>
+            </div>
+          );
+        })}
         {layout.nodes.map((node) => (
           <TreeMemberNodeCard
             key={node.member.id}
@@ -346,27 +513,38 @@ function TreeCanvas({
         ))}
       </div>
 
-      <div className={s.hint}>
-        <span className="t-label-small">Kéo để di chuyển • Chạm vào từng thẻ</span>
-      </div>
+      {hintVisible && (
+        <div className={s.hint}>
+          <span className="t-label-small">Kéo để di chuyển • Chạm vào từng thẻ</span>
+        </div>
+      )}
       <div className={s.zoomBar}>
         <IconButton
           testId="tree_zoom_out_btn"
           label="Thu nhỏ sơ đồ cây"
           icon={<ZoomOut size={22} strokeWidth={2} aria-hidden />}
-          onClick={() => setView((v) => ({ ...v, scale: Math.max(v.scale - 0.18, TREE_MIN_SCALE) }))}
+          onClick={() => {
+            userMoved.current = true;
+            setView((v) => ({ ...v, scale: Math.max(v.scale - 0.18, TREE_MIN_SCALE) }));
+          }}
         />
         <IconButton
           testId="tree_reset_view_btn"
           label="Đặt lại góc nhìn sơ đồ"
           icon={<Focus size={22} strokeWidth={2} aria-hidden />}
-          onClick={() => setView(DEFAULT_VIEW)}
+          onClick={() => {
+            userMoved.current = false;
+            setView(fitDefaultView());
+          }}
         />
         <IconButton
           testId="tree_zoom_in_btn"
           label="Phóng to sơ đồ cây"
           icon={<ZoomIn size={22} strokeWidth={2} aria-hidden />}
-          onClick={() => setView((v) => ({ ...v, scale: Math.min(v.scale + 0.18, TREE_MAX_SCALE) }))}
+          onClick={() => {
+            userMoved.current = true;
+            setView((v) => ({ ...v, scale: Math.min(v.scale + 0.18, TREE_MAX_SCALE) }));
+          }}
         />
       </div>
     </div>
@@ -407,7 +585,7 @@ function TreeMemberNodeCard({
       data-testid={`tree_node_${member.id}`}
       data-node-id={member.id}
       className={cls}
-      style={{ left: x, top: y, width: 176, height: 108 }}
+      style={{ left: x, top: y, width: TREE_NODE_SIZE.width, height: TREE_NODE_SIZE.height }}
       onClick={onClick}
     >
       <span className={s.nodeTop}>
@@ -577,6 +755,14 @@ function MemberTreeDetailSheet({
             </Button>
           </div>
         )}
+        {/* Facebook hiện cả với người đã khuất (tìm trang tưởng niệm); thiếu link → nút nói rõ là tìm kiếm theo tên */}
+        <Button
+          variant="outlined"
+          block
+          onClick={() => openFacebook(member.facebookLink ?? '', member.fullName)}
+        >
+          {facebookProfileUrl(member.facebookLink) !== null ? 'Facebook' : 'Tìm trên Facebook'}
+        </Button>
         {grave && (
           <Button
             block
@@ -588,7 +774,7 @@ function MemberTreeDetailSheet({
         )}
         {!member.isDeceased && member.id !== activeMember?.id && (
           <Button variant="outlined" block icon={<UserCheck size={18} strokeWidth={2} aria-hidden />} onClick={onSetAsActiveMember}>
-            Đặt làm tôi (tính lại vai vế theo người này)
+            Đặt làm tôi (đổi cách xưng hô)
           </Button>
         )}
         <Button variant="outlined" block icon={<Bot size={18} strokeWidth={2} aria-hidden />} onClick={onAskAi}>

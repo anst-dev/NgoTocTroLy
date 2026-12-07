@@ -21,6 +21,7 @@ const makeContribution = (over: Partial<Contribution> = {}): Contribution => ({
     aliases: ['Bé Bảo'],
     generation: 6,
     phone: '0912345678',
+    facebookLink: 'https://www.facebook.com/giabao',
     location: 'Hàm Thuận Bắc, Bình Thuận',
     occupation: 'Học sinh',
     mentorTags: [],
@@ -52,9 +53,21 @@ describe('contributionToMap / docToContribution', () => {
       status: 'APPROVED',
       reviewedAtMillis: 1_700_000_999_000,
       reviewNote: 'Đã ghi vào gia phả.',
-      draft: { ...emptyDraft(), fullName: 'Ngô Văn An', avatarUrl: '', relatedMemberId: null, relationType: null, targetMemberId: 'm_chu_ba' },
+      draft: { ...emptyDraft(), fullName: 'Ngô Văn An', facebookLink: '', avatarUrl: '', relatedMemberId: null, relationType: null, targetMemberId: 'm_chu_ba' },
     });
     expect(docToContribution(correction.id, contributionToMap(correction, 'uid_2'))).toEqual(correction);
+  });
+
+  it('doc Cloud gửi lên có facebook_link; doc cũ chưa có trường → facebookLink ""', () => {
+    expect(contributionToMap(makeContribution(), 'uid_1')['draft']).toMatchObject({
+      phone: '0912345678',
+      facebook_link: 'https://www.facebook.com/giabao',
+    });
+    const legacy = docToContribution('ctb_old', {
+      kind: 'CORRECTION',
+      draft: { full_name: 'Ngô Văn An', phone: '0912345603', target_member_id: 'm_chu_ba' },
+    });
+    expect(legacy?.draft.facebookLink).toBe('');
   });
 
   it('thiếu trường bắt buộc (kind / draft / draft.full_name) hoặc data undefined → null', () => {

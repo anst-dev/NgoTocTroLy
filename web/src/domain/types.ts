@@ -48,6 +48,8 @@ export interface Member {
   avatarUrl: string;
   phone: string;
   zaloLink: string;
+  /** Link trang cá nhân Facebook — optional vì dữ liệu cũ / doc Cloud cũ chưa có trường này. */
+  facebookLink?: string;
   location: string;
   occupation: string;
   mentorTags: string[];

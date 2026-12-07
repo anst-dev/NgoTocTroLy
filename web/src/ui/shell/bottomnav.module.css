@@ -1,9 +1,11 @@
-/* NavigationBar (đáy màn hình, chia 3 đều) & NavigationRail (cột trái 80px) — port NgoTocAppShell.kt. */
+/* NavigationBar (đáy màn hình, các tab chia đều một hàng) & NavigationRail (cột trái 88px) — port NgoTocAppShell.kt. */
 .bar {
   flex: none;
   z-index: 5;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Mỗi tab một cột bằng nhau, luôn một hàng (cố định 3 cột thì tab thứ 4 rơi xuống hàng dưới) */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   padding-bottom: var(--safe-bottom);
   background: var(--surface);
   box-shadow: 0 -2px 6px rgba(31, 23, 18, 0.14);
@@ -15,7 +17,8 @@
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
-  width: 80px;
+  /* 88px: đủ chỗ cho nhãn "Sơ đồ cây" / "Đóng góp" không bị cắt "…" */
+  width: 88px;
   padding: 12px 6px;
   background: var(--surface);
   border-right: 1px solid var(--outline-variant);

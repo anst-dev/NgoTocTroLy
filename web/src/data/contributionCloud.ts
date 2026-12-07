@@ -35,6 +35,7 @@ const draftToMap = (d: MemberDraft): DocData => ({
   aliases: d.aliases,
   generation: d.generation,
   phone: d.phone,
+  facebook_link: d.facebookLink ?? '',
   location: d.location,
   occupation: d.occupation,
   mentor_tags: d.mentorTags,
@@ -61,6 +62,8 @@ const mapToDraft = (m: DocData): MemberDraft => {
     aliases: stringList(m['aliases']),
     generation: numOr(m['generation'], null),
     phone: strOr(m['phone'], ''),
+    // Doc cũ chưa có link Facebook → ''
+    facebookLink: strOr(m['facebook_link'], ''),
     location: strOr(m['location'], ''),
     occupation: strOr(m['occupation'], ''),
     mentorTags: stringList(m['mentor_tags']),

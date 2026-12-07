@@ -2,6 +2,7 @@
  * Port của ClanIntentHelper.kt — liên kết ngoài 1 chạm trên Rich Cards:
  * Maps / Gọi điện / Zalo / Chia sẻ / mở bài gốc ngotoc.vn.
  */
+import { facebookProfileUrl } from '../lib/utils';
 import { platformToast } from './notify';
 
 /**
@@ -56,6 +57,13 @@ export function openZalo(zaloLink: string, fallbackPhone: string): void {
     platformToast('Chưa có liên kết Zalo trong hồ sơ');
     return;
   }
+  openExternal(targetUrl);
+}
+
+/** Mở trang Facebook cá nhân; thiếu/không nhận ra → mở tìm kiếm Facebook theo tên (kể cả người đã khuất). */
+export function openFacebook(profileUrl: string, fallbackName: string): void {
+  const targetUrl =
+    facebookProfileUrl(profileUrl) ?? `https://www.facebook.com/search/top?q=${encodeURIComponent(fallbackName)}`;
   openExternal(targetUrl);
 }
 

@@ -38,6 +38,7 @@ rules_version = '2';
 //      - avatar_url: string (required, '' or valid http(s) URL, <= 500 chars)
 //      - phone: string (required, 0..30 chars)
 //      - zalo_link: string (required, '' or valid http(s) URL, <= 300 chars)
+//      - facebook_link: string (OPTIONAL — có thể vắng; nếu có thì '' hoặc URL http(s) hợp lệ, <= 300 chars)
 //      - location: string (required, 0..200 chars)
 //      - occupation: string (required, 0..150 chars)
 //      - mentor_tags: list (required, <= 20 items)
@@ -184,10 +185,16 @@ service cloud.firestore {
     function isValidMember(data, memberId) {
       let allowedFields = [
         'id', 'full_name', 'aliases', 'generation', 'is_deceased',
+        'avatar_url', 'phone', 'zalo_link', 'facebook_link', 'location', 'occupation',
+        'mentor_tags', 'is_mentor_available', 'memorial_info'
+      ];
+      // facebook_link TUỲ CHỌN: app Android bản cũ chưa ghi trường này — bắt buộc thì bản cũ bị từ chối khi ghi thành viên
+      let requiredFields = [
+        'id', 'full_name', 'aliases', 'generation', 'is_deceased',
         'avatar_url', 'phone', 'zalo_link', 'location', 'occupation',
         'mentor_tags', 'is_mentor_available', 'memorial_info'
       ];
-      return hasRequiredFields(data, allowedFields) &&
+      return hasRequiredFields(data, requiredFields) &&
         hasOnlyAllowedFields(data, allowedFields) &&
         isValidString(data.id, 1, 128) &&
         data.id == memberId &&
@@ -200,6 +207,8 @@ service cloud.firestore {
         isValidString(data.phone, 0, 30) &&
         isValidString(data.zalo_link, 0, 300) &&
         (data.zalo_link == '' || isValidUrl(data.zalo_link)) &&
+        (!data.keys().hasAny(['facebook_link']) ||
+          (isValidString(data.facebook_link, 0, 300) && (data.facebook_link == '' || isValidUrl(data.facebook_link)))) &&
         isValidString(data.location, 0, 200) &&
         isValidString(data.occupation, 0, 150) &&
         isValidList(data.mentor_tags, 20) &&

@@ -86,6 +86,7 @@ export const FirestoreClanMappers = {
       avatar_url: member.avatarUrl,
       phone: member.phone,
       zalo_link: member.zaloLink,
+      facebook_link: member.facebookLink ?? '',
       location: member.location,
       occupation: member.occupation,
       mentor_tags: member.mentorTags,
@@ -133,6 +134,8 @@ export const FirestoreClanMappers = {
       avatarUrl: strOr(data['avatar_url'], ''),
       phone: strOr(data['phone'], ''),
       zaloLink: strOr(data['zalo_link'], ''),
+      // Doc cũ thiếu trường → '' (optional trên model)
+      facebookLink: strOr(data['facebook_link'], ''),
       location: strOr(data['location'], ''),
       occupation: strOr(data['occupation'], ''),
       mentorTags: stringList(data['mentor_tags']),

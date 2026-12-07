@@ -4,6 +4,7 @@
  * bản nháp nằm trong HÀNG CHỜ (PENDING), Ban trị sự duyệt (APPROVED) mới ghi vào gia phả chính.
  * Lưu cục bộ localStorage; khi đăng nhập Cloud sẽ đồng bộ collection `contributions`.
  */
+import { facebookProfileUrl } from '../lib/utils';
 import { findMatchingMembers, normalizeVietnamese } from './kinship';
 import type { Member, RelationType } from './types';
 
@@ -17,6 +18,8 @@ export interface MemberDraft {
   /** Đời thứ 1..15; null = chưa khai (chặn duyệt). */
   generation: number | null;
   phone: string;
+  /** Link trang Facebook cá nhân (facebook.com/ten hoặc URL đầy đủ) — optional, normalizeDraft luôn trả ''. */
+  facebookLink?: string;
   location: string;
   occupation: string;
   mentorTags: string[];
@@ -120,6 +123,8 @@ export function normalizeDraft(raw: MemberDraft): MemberDraft {
     aliases: raw.aliases.map((a) => a.trim()).filter(Boolean),
     generation: raw.generation === null ? null : Math.min(15, Math.max(1, Math.round(raw.generation))),
     phone,
+    // `?? ''` cho bản nháp cũ trong localStorage chưa có trường này
+    facebookLink: (raw.facebookLink ?? '').trim(),
     location: raw.location.trim(),
     occupation: raw.occupation.trim(),
     mentorTags: raw.mentorTags.map((t) => t.trim()).filter(Boolean),
@@ -151,6 +156,11 @@ export function validateDraft(raw: MemberDraft, members: Member[], kind: Contrib
   // Điện thoại (nếu có)
   if (d.phone && !/^(\+?84|0)\d{9,10}$/.test(d.phone)) {
     errors.phone = 'Số điện thoại chưa đúng định dạng Việt Nam (VD: 0912345678).';
+  }
+
+  // Link Facebook — chỉ cảnh báo, không chặn (sai sẽ dùng tìm kiếm thay thế trong Danh bạ)
+  if (d.facebookLink && facebookProfileUrl(d.facebookLink) === null) {
+    warnings.push('Link Facebook nên là địa chỉ trang cá nhân (VD: facebook.com/ten) — hiện sẽ dùng tìm kiếm thay thế.');
   }
 
   // Ngày giỗ khi đã khuất
@@ -216,6 +226,7 @@ export function draftSummaryLines(d: MemberDraft, kind: ContributionKind, member
   if (d.generation !== null) lines.push(`Đời thứ ${d.generation}`);
   if (d.aliases.length > 0) lines.push(`Biệt danh: ${d.aliases.join(', ')}`);
   if (d.phone) lines.push(`Điện thoại/Zalo: ${d.phone}`);
+  if (d.facebookLink) lines.push(`Facebook: ${d.facebookLink}`);
   if (d.location) lines.push(`Nơi ở: ${d.location}`);
   if (d.occupation) lines.push(`Nghề nghiệp: ${d.occupation}`);
   if (d.isMentorAvailable && d.mentorTags.length > 0) lines.push(`Sẵn sàng cố vấn: ${d.mentorTags.join(', ')}`);

@@ -18,29 +18,50 @@
   box-shadow: var(--shadow-1);
 }
 .divider { flex: none; height: 1px; background: var(--outline-variant); }
-.searchChips {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
+/* Từ cỡ iPad: ô tìm kiếm và thanh chọn cách xem nằm chung một hàng cho cây cao thêm */
+@media (min-width: 600px) {
+  .toolbar {
+    flex-direction: row;
+    align-items: center;
+  }
+  .toolbar > :first-child {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 }
-.searchEmpty { color: var(--error); }
 .content {
   position: relative;
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   background: var(--background);
 }
 
-/* Expanded (≥1100px): vùng canvas đệm 14px; danh sách theo đời giới hạn 860 căn giữa */
-@media (min-width: 1100px) {
-  .content { padding: 14px; }
-  .genList {
-    left: 50%;
-    right: auto;
-    width: min(860px, 100%);
-    transform: translateX(-50%);
+/* Khung cây — xếp dọc trên khung Danh bạ (điện thoại) hoặc cạnh nhau (iPad / máy tính) */
+.treePane {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+.treePaneHidden { display: none; }
+
+/* iPad / máy tính: cây là thẻ bên trái, Danh bạ là thẻ bên phải */
+@media (min-width: 900px) {
+  .content {
+    flex-direction: row;
+    padding: 12px;
   }
+  .treePane {
+    border: 1px solid var(--outline-variant);
+    border-radius: 16px;
+    overflow: hidden;
+  }
+}
+/* Điện thoại: khung cây thấp hơn → bỏ gợi ý kéo (đè lên thẻ) */
+@media (max-width: 899px) {
+  .hint { display: none; }
 }
 .fabWrap {
   position: absolute;
@@ -168,6 +189,17 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px 92px;
+}
+/* Expanded (≥1100px): danh sách theo đời giới hạn 860 căn giữa trong khung cây.
+   BẮT BUỘC đứng sau quy tắc .genList gốc: đứng trước thì `inset: 0` của quy tắc gốc ghi đè `left: 50%`,
+   danh sách bị dịch nửa chiều rộng sang trái (lỗi "Theo từng đời tràn dưới thanh điều hướng"). */
+@media (min-width: 1100px) {
+  .genList {
+    left: 50%;
+    right: auto;
+    width: min(860px, 100%);
+    transform: translateX(-50%);
+  }
 }
 .genHeader {
   align-self: flex-start;

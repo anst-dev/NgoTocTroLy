@@ -105,6 +105,12 @@
 .t-label-medium { font-weight: 500; font-size: calc(13px * var(--ts)); line-height: calc(18px * var(--ts)); }
 .t-label-small { font-weight: 500; font-size: calc(12px * var(--ts)); line-height: calc(16px * var(--ts)); }
 
+/* Dấu hiệu Zalo / Facebook trong Danh bạ — màu thương hiệu, không đổi theo theme */
+:root {
+  --brand-zalo: #0068ff;
+  --brand-facebook: #0866ff;
+}
+
 /* ── Reset & nền ── */
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overscroll-behavior: none; }

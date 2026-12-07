@@ -21,7 +21,7 @@ import { createSpeechRecognizer as createSpeechRecognizerPlatform } from '../../
 import { openGoogleMaps, shareToZaloOrChooser } from '../../platform/intents';
 import { isStandalone, useInstallPrompt } from '../../platform/pwa';
 import { useStore } from '../../lib/store';
-import { uid } from '../../lib/utils';
+import { facebookProfileUrl, uid } from '../../lib/utils';
 import {
   applyAnswerToDraft,
   confirmationVi,
@@ -448,6 +448,7 @@ export function ContributeScreen(): ReactNode {
         avatarUrl: d.avatarUrl,
         phone: d.phone,
         zaloLink: d.phone !== '' ? `https://zalo.me/${d.phone}` : '',
+        facebookLink: facebookProfileUrl(d.facebookLink) ?? '',
         location: d.location,
         occupation: d.occupation,
         mentorTags: d.mentorTags,
@@ -481,6 +482,8 @@ export function ContributeScreen(): ReactNode {
         generation: d.generation ?? target.generation,
         phone: d.phone !== '' ? d.phone : target.phone,
         zaloLink: d.phone !== '' ? `https://zalo.me/${d.phone}` : target.zaloLink,
+        // Bản sửa để trống (hoặc link không nhận ra) thì giữ link cũ
+        facebookLink: facebookProfileUrl(d.facebookLink) ?? (target.facebookLink ?? ''),
         location: d.location !== '' ? d.location : target.location,
         occupation: d.occupation !== '' ? d.occupation : target.occupation,
         mentorTags: d.isMentorAvailable && d.mentorTags.length > 0 ? d.mentorTags : target.mentorTags,
@@ -680,6 +683,15 @@ export function ContributeScreen(): ReactNode {
           inputMode="tel"
           testId="field_phone"
           error={issues.errors.phone}
+        />
+        <TextField
+          value={draft.facebookLink ?? ''}
+          onChange={(v) => setDraft((d) => ({ ...d, facebookLink: v }))}
+          label="Facebook (địa chỉ trang cá nhân)"
+          placeholder="facebook.com/ten"
+          autoComplete="off"
+          maxLength={300}
+          testId="field_facebook"
         />
         <TextField
           value={draft.location}
