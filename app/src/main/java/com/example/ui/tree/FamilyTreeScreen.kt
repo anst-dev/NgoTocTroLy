@@ -30,18 +30,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Contacts
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonPin
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.TempleBuddhist
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material.icons.filled.ZoomOut
 import androidx.compose.material3.AlertDialog
@@ -94,12 +100,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.domain.model.LineageSide
 import com.example.domain.model.Member
 import com.example.domain.model.RelationType
 import com.example.domain.model.Relationship
 import com.example.domain.util.KinshipResolver
 import com.example.domain.util.VietnameseLunarCalendar
 import com.example.platform.ClanIntentHelper
+import com.example.ui.senior.EditContactSocialSheet
 
 private enum class TreeDisplayMode {
     DIAGRAM,
@@ -112,6 +120,22 @@ fun FamilyTreeScreen(
     members: List<Member>,
     relationships: List<Relationship>,
     activeMember: Member?,
+    isSeniorMode: Boolean = false,
+    hideDeceased: Boolean = false,
+    selectedLineageFilter: LineageSide? = null,
+    onSelectLineageFilter: (LineageSide?) -> Unit = {},
+    onToggleHideDeceased: () -> Unit = {},
+    onOpenAiGenealogyImport: () -> Unit = {},
+    onOpenPhoneContactLinker: () -> Unit = {},
+    onUpdateMemberContact: (
+        memberId: String,
+        phone: String,
+        facebookUrl: String,
+        messengerUrl: String,
+        location: String,
+        lineageSide: LineageSide,
+        aliasesText: String
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
     onSelectAsActiveMember: (Member) -> Unit,
     onAskAiAboutMember: (Member) -> Unit,
     onAddMemberDirectly: (
@@ -125,30 +149,58 @@ fun FamilyTreeScreen(
         lunarDay: Int?,
         lunarMonth: Int?,
         relatedMemberId: String?,
-        relationType: RelationType?
+        relationType: RelationType?,
+        lineageSide: LineageSide,
+        facebookUrl: String
     ) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var displayMode by remember { mutableStateOf(TreeDisplayMode.DIAGRAM) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedMember by remember { mutableStateOf<Member?>(null) }
+    var editingMember by remember { mutableStateOf<Member?>(null) }
     var showAddDialog by remember { mutableStateOf(false) }
 
-    val matchedIds = remember(searchQuery, members) {
-        if (searchQuery.isBlank()) {
+    val deceasedCount = remember(members) { members.count { it.isDeceased } }
+
+    val filteredMembers = remember(members, hideDeceased, selectedLineageFilter) {
+        members.filter { member ->
+            (!hideDeceased || !member.isDeceased) &&
+                (selectedLineageFilter == null || member.lineageSide == selectedLineageFilter)
+        }
+    }
+    val filteredRelationships = remember(relationships, filteredMembers) {
+        val idSet = filteredMembers.map { it.id }.toSet()
+        relationships.filter { it.fromMemberId in idSet && it.toMemberId in idSet }
+    }
+
+    val matchedIds = remember(searchQuery, filteredMembers) {
+        val query = searchQuery.trim()
+        if (query.isBlank()) {
             emptySet()
         } else {
-            KinshipResolver.findMatchingMembers(searchQuery, members).map { it.id }.toSet()
+            val byKinship = KinshipResolver.findMatchingMembers(query, filteredMembers).map { it.id }
+            val normQ = KinshipResolver.normalizeVietnamese(query)
+            val byContactMeta = filteredMembers.filter { m ->
+                val corpus = KinshipResolver.normalizeVietnamese(
+                    listOf(m.fullName, m.phone, m.location, m.occupation, m.lineageSide.displayLabel)
+                        .plus(m.aliases)
+                        .joinToString(" ")
+                )
+                corpus.contains(normQ)
+            }.map { it.id }
+            (byKinship + byContactMeta).toSet()
         }
     }
 
-    val graphLayout = remember(members, relationships) {
-        FamilyTreeLayoutEngine.buildLayout(members, relationships)
+    val graphLayout = remember(filteredMembers, filteredRelationships) {
+        FamilyTreeLayoutEngine.buildLayout(filteredMembers, filteredRelationships)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Thanh tìm kiếm & chuyển chế độ Sơ đồ cây / Theo từng đời
+            // Thanh tìm kiếm & điều khiển Cây Danh Bạ gọn gàng
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 1.dp
@@ -184,41 +236,125 @@ fun FamilyTreeScreen(
                         shape = RoundedCornerShape(16.dp)
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("tree_mode_toggle")
                     ) {
-                        SingleChoiceSegmentedButtonRow(
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("tree_mode_toggle")
+                        SegmentedButton(
+                            selected = displayMode == TreeDisplayMode.DIAGRAM,
+                            onClick = { displayMode = TreeDisplayMode.DIAGRAM },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                            icon = { Icon(Icons.Filled.AccountTree, contentDescription = null, modifier = Modifier.size(18.dp)) }
                         ) {
-                            SegmentedButton(
-                                selected = displayMode == TreeDisplayMode.DIAGRAM,
-                                onClick = { displayMode = TreeDisplayMode.DIAGRAM },
-                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                                icon = { Icon(Icons.Filled.AccountTree, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                            ) {
-                                Text(stringResource(R.string.tree_mode_diagram))
-                            }
-                            SegmentedButton(
-                                selected = displayMode == TreeDisplayMode.GENERATION_LIST,
-                                onClick = { displayMode = TreeDisplayMode.GENERATION_LIST },
-                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                                icon = { Icon(Icons.Filled.FormatListBulleted, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                            ) {
-                                Text(stringResource(R.string.tree_mode_list))
-                            }
+                            Text(stringResource(R.string.tree_mode_diagram), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        SegmentedButton(
+                            selected = displayMode == TreeDisplayMode.GENERATION_LIST,
+                            onClick = { displayMode = TreeDisplayMode.GENERATION_LIST },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                            icon = { Icon(Icons.Filled.FormatListBulleted, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        ) {
+                            Text(stringResource(R.string.tree_mode_list), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
 
-                    // Kết quả khớp nhanh khi tìm kiếm
+                    // Hàng chip lọc Nội/Ngoại + Ẩn/Hiện người đã khuất + 2 lối tắt AI & Danh bạ máy
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val visibleCountAll = members.count { !hideDeceased || !it.isDeceased }
+                        val visiblePaternal = members.count {
+                            it.lineageSide == LineageSide.PATERNAL && (!hideDeceased || !it.isDeceased)
+                        }
+                        val visibleMaternal = members.count {
+                            it.lineageSide == LineageSide.MATERNAL && (!hideDeceased || !it.isDeceased)
+                        }
+                        val sideOptions = listOf(
+                            null to "Tất cả ($visibleCountAll)",
+                            LineageSide.PATERNAL to "Bên Nội ($visiblePaternal)",
+                            LineageSide.MATERNAL to "Bên Ngoại ($visibleMaternal)"
+                        )
+                        items(sideOptions.size) { idx ->
+                            val (side, label) = sideOptions[idx]
+                            FilterChip(
+                                selected = selectedLineageFilter == side,
+                                onClick = { onSelectLineageFilter(side) },
+                                label = { Text(label) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("tree_filter_${side?.name?.lowercase() ?: "all"}")
+                            )
+                        }
+
+                        if (deceasedCount > 0) {
+                            item(key = "chip_deceased_toggle") {
+                                FilterChip(
+                                    selected = !hideDeceased,
+                                    onClick = onToggleHideDeceased,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (hideDeceased) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            if (hideDeceased) "Đang ẩn $deceasedCount người đã khuất"
+                                            else "Đang hiện người đã khuất"
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("tree_deceased_toggle_chip")
+                                )
+                            }
+                        }
+
+                        item(key = "chip_ai_import") {
+                            FilterChip(
+                                selected = false,
+                                onClick = onOpenAiGenealogyImport,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                label = { Text("AI nhập nhanh") },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("tree_open_ai_import_chip")
+                            )
+                        }
+
+                        item(key = "chip_phone_linker") {
+                            FilterChip(
+                                selected = false,
+                                onClick = onOpenPhoneContactLinker,
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.Contacts,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                label = { Text("Từ danh bạ máy") },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("tree_open_phone_contacts_chip")
+                            )
+                        }
+                    }
+
+                    // Kết quả khớp nhanh khi tìm kiếm (chạm để gọi hoặc xem chi tiết ngay)
                     if (searchQuery.isNotBlank()) {
-                        val matchingMembers = members.filter { it.id in matchedIds }
+                        val matchingMembers = filteredMembers.filter { it.id in matchedIds }
                         if (matchingMembers.isEmpty()) {
                             Text(
-                                text = "Không tìm thấy thành viên khớp \"$searchQuery\".",
+                                text = "Không tìm thấy người thân khớp \"$searchQuery\".",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -228,7 +364,13 @@ fun FamilyTreeScreen(
                                     FilterChip(
                                         selected = true,
                                         onClick = { selectedMember = m },
-                                        label = { Text("${m.fullName} (Đời ${m.generation})") }
+                                        label = {
+                                            Text(
+                                                if (m.phone.isNotBlank()) "${m.fullName} • ${m.phone}"
+                                                else "${m.fullName} (Đời ${m.generation})"
+                                            )
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     )
                                 }
                             }
@@ -239,30 +381,90 @@ fun FamilyTreeScreen(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            when (displayMode) {
-                TreeDisplayMode.DIAGRAM -> {
-                    InteractiveFamilyTreeCanvas(
-                        layout = graphLayout,
-                        activeMemberId = activeMember?.id,
-                        highlightedIds = matchedIds,
-                        onNodeClicked = { selectedMember = it },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    )
+            if (filteredMembers.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "Chưa có thành viên nào khớp bộ lọc hiện tại.",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            if (hideDeceased && deceasedCount > 0) {
+                                Button(
+                                    onClick = onToggleHideDeceased,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 50.dp)
+                                ) {
+                                    Text("Hiện cả $deceasedCount người đã khuất")
+                                }
+                            }
+                            if (selectedLineageFilter != null) {
+                                OutlinedButton(
+                                    onClick = { onSelectLineageFilter(null) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Text("Xem tất cả Bên Nội & Bên Ngoại")
+                                }
+                            }
+                        }
+                    }
                 }
+            } else {
+                when (displayMode) {
+                    TreeDisplayMode.DIAGRAM -> {
+                        InteractiveFamilyTreeCanvas(
+                            layout = graphLayout,
+                            activeMemberId = activeMember?.id,
+                            highlightedIds = matchedIds,
+                            onNodeClicked = { selectedMember = it },
+                            onQuickCall = { target ->
+                                if (target.phone.isNotBlank()) {
+                                    ClanIntentHelper.dialPhone(context, target.phone)
+                                } else {
+                                    selectedMember = target
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+                    }
 
-                TreeDisplayMode.GENERATION_LIST -> {
-                    GenerationalMemberList(
-                        members = members,
-                        relationships = relationships,
-                        activeMember = activeMember,
-                        highlightedIds = matchedIds,
-                        onMemberClicked = { selectedMember = it },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    )
+                    TreeDisplayMode.GENERATION_LIST -> {
+                        GenerationalMemberList(
+                            members = filteredMembers,
+                            allMembers = members,
+                            relationships = relationships,
+                            activeMember = activeMember,
+                            isSeniorMode = isSeniorMode,
+                            highlightedIds = matchedIds,
+                            onOpenAiGenealogyImport = onOpenAiGenealogyImport,
+                            onOpenPhoneContactLinker = onOpenPhoneContactLinker,
+                            onMemberClicked = { selectedMember = it },
+                            onEditContact = { editingMember = it },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        )
+                    }
                 }
             }
         }
@@ -282,22 +484,38 @@ fun FamilyTreeScreen(
         )
     }
 
-    // Sheet chi tiết khi chạm vào 1 thành viên trên sơ đồ cây
+    // Sheet chi tiết & liên lạc đa nền tảng khi chạm vào 1 thành viên trên sơ đồ cây
     selectedMember?.let { member ->
+        val freshMember = members.firstOrNull { it.id == member.id } ?: member
         MemberTreeDetailSheet(
-            member = member,
+            member = freshMember,
             allMembers = members,
             relationships = relationships,
             activeMember = activeMember,
+            onEditContact = {
+                selectedMember = null
+                editingMember = freshMember
+            },
             onSetAsActiveMember = {
-                onSelectAsActiveMember(member)
+                onSelectAsActiveMember(freshMember)
                 selectedMember = null
             },
             onAskAi = {
                 selectedMember = null
-                onAskAiAboutMember(member)
+                onAskAiAboutMember(freshMember)
             },
             onDismiss = { selectedMember = null }
+        )
+    }
+
+    editingMember?.let { target ->
+        EditContactSocialSheet(
+            member = target,
+            onSave = { phone, fb, msg, loc, side, aliases ->
+                onUpdateMemberContact(target.id, phone, fb, msg, loc, side, aliases)
+                editingMember = null
+            },
+            onDismiss = { editingMember = null }
         )
     }
 
@@ -305,8 +523,8 @@ fun FamilyTreeScreen(
         AddMemberVisualDialog(
             existingMembers = members,
             onDismiss = { showAddDialog = false },
-            onConfirmAdd = { fullName, aliases, gen, phone, loc, occ, deceased, lDay, lMonth, relMemberId, relType ->
-                onAddMemberDirectly(fullName, aliases, gen, phone, loc, occ, deceased, lDay, lMonth, relMemberId, relType)
+            onConfirmAdd = { fullName, aliases, gen, phone, loc, occ, deceased, lDay, lMonth, relMemberId, relType, lineageSide, fbUrl ->
+                onAddMemberDirectly(fullName, aliases, gen, phone, loc, occ, deceased, lDay, lMonth, relMemberId, relType, lineageSide, fbUrl)
                 showAddDialog = false
             }
         )
@@ -319,6 +537,7 @@ private fun InteractiveFamilyTreeCanvas(
     activeMemberId: String?,
     highlightedIds: Set<String>,
     onNodeClicked: (Member) -> Unit,
+    onQuickCall: (Member) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var scale by remember { mutableFloatStateOf(0.82f) }
@@ -460,6 +679,7 @@ private fun InteractiveFamilyTreeCanvas(
                     isSelf = isSelf,
                     isHighlighted = isHighlighted,
                     onClick = { onNodeClicked(member) },
+                    onQuickCall = { onQuickCall(member) },
                     modifier = Modifier
                         .offset(x = node.xDp.dp, y = node.yDp.dp)
                         .size(width = node.widthDp.dp, height = node.heightDp.dp)
@@ -478,7 +698,7 @@ private fun InteractiveFamilyTreeCanvas(
                 .padding(10.dp)
         ) {
             Text(
-                text = "Kéo để di chuyển • Chạm vào từng thẻ",
+                text = "Chạm thẻ để Gọi / Zalo / Facebook",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -547,12 +767,15 @@ private fun TreeMemberNodeCard(
     isSelf: Boolean,
     isHighlighted: Boolean,
     onClick: () -> Unit,
+    onQuickCall: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isMaternal = member.lineageSide == LineageSide.MATERNAL
     val borderColor = when {
         isHighlighted -> MaterialTheme.colorScheme.tertiary
         isSelf -> MaterialTheme.colorScheme.primary
         member.isDeceased -> MaterialTheme.colorScheme.secondary
+        isMaternal -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.8f)
         else -> MaterialTheme.colorScheme.outline
     }
     val containerColor = when {
@@ -585,8 +808,11 @@ private fun TreeMemberNodeCard(
                         .size(30.dp)
                         .clip(CircleShape)
                         .background(
-                            if (member.isDeceased) MaterialTheme.colorScheme.secondary
-                            else MaterialTheme.colorScheme.primary
+                            when {
+                                member.isDeceased -> MaterialTheme.colorScheme.secondary
+                                isMaternal -> MaterialTheme.colorScheme.tertiary
+                                else -> MaterialTheme.colorScheme.primary
+                            }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -607,13 +833,13 @@ private fun TreeMemberNodeCard(
                         overflow = TextOverflow.Ellipsis,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    val subtitle = member.aliases.firstOrNull() ?: "Đời ${member.generation}"
+                    val subtitle = member.aliases.firstOrNull() ?: member.lineageSide.shortLabel
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (isMaternal) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -627,6 +853,7 @@ private fun TreeMemberNodeCard(
                     member.isDeceased && member.memorialInfo != null ->
                         "Giỗ ${member.memorialInfo.lunarDay}/${member.memorialInfo.lunarMonth} ÂL"
                     isSelf -> "Đang xem (Bạn)"
+                    member.phone.isNotBlank() -> member.phone
                     member.occupation.isNotBlank() -> member.occupation
                     else -> member.location
                 }
@@ -638,7 +865,25 @@ private fun TreeMemberNodeCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-                if (member.isMentorAvailable) {
+                if (!member.isDeceased && member.phone.isNotBlank()) {
+                    Surface(
+                        onClick = onQuickCall,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier
+                            .size(28.dp)
+                            .testTag("tree_node_call_${member.id}")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Filled.Call,
+                                contentDescription = "Gọi nhanh ${member.fullName}",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                } else if (member.isMentorAvailable) {
                     Icon(
                         imageVector = Icons.Filled.Star,
                         contentDescription = "Mentor chi họ",
@@ -654,21 +899,106 @@ private fun TreeMemberNodeCard(
 @Composable
 private fun GenerationalMemberList(
     members: List<Member>,
+    allMembers: List<Member>,
     relationships: List<Relationship>,
     activeMember: Member?,
+    isSeniorMode: Boolean,
     highlightedIds: Set<String>,
+    onOpenAiGenealogyImport: () -> Unit,
+    onOpenPhoneContactLinker: () -> Unit,
     onMemberClicked: (Member) -> Unit,
+    onEditContact: (Member) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val grouped = remember(members) {
         members.groupBy { it.generation }.toSortedMap()
     }
+    val btnHeight = if (isSeniorMode) 52.dp else 48.dp
 
     LazyColumn(
         modifier = modifier.testTag("tree_generation_list"),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 92.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // 2 thẻ thao tác nhanh 1 cột dễ bấm trong chế độ Danh bạ theo từng đời
+        item(key = "gen_quick_actions") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    onClick = onOpenAiGenealogyImport,
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .testTag("tree_list_open_ai_btn")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Cập nhật gia phả bằng AI",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Nhập văn bản tự do, AI tự tách để lưu nhiều người cùng lúc",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = onOpenPhoneContactLinker,
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .testTag("tree_list_open_phonebook_btn")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Contacts,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Lấy từ danh bạ máy nối vào cây",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Đọc danh bạ điện thoại rồi gắn quan hệ Bên Nội / Bên Ngoại",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         grouped.forEach { (gen, genMembers) ->
             item(key = "gen_header_$gen") {
                 Surface(
@@ -677,7 +1007,7 @@ private fun GenerationalMemberList(
                     modifier = Modifier.padding(top = 4.dp)
                 ) {
                     Text(
-                        text = "Đời thứ $gen (${genMembers.size} thành viên)",
+                        text = "Đời thứ $gen (${genMembers.size} người)",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -687,13 +1017,16 @@ private fun GenerationalMemberList(
             }
 
             items(genMembers, key = { it.id }) { member ->
-                val resolved = remember(member, activeMember, members, relationships) {
-                    KinshipResolver.resolveRelation(activeMember, member, members, relationships)
+                val resolved = remember(member, activeMember, allMembers, relationships) {
+                    KinshipResolver.resolveRelation(activeMember, member, allMembers, relationships)
                 }
                 val isHighlighted = member.id in highlightedIds
+                val hasMessenger = member.messengerUrl.isNotBlank() || member.facebookUrl.isNotBlank()
+                val hasFacebook = member.facebookUrl.isNotBlank()
+
                 Card(
                     onClick = { onMemberClicked(member) },
-                    shape = MaterialTheme.shapes.medium,
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (isHighlighted) {
                             MaterialTheme.colorScheme.tertiaryContainer
@@ -702,58 +1035,178 @@ private fun GenerationalMemberList(
                         }
                     ),
                     border = BorderStroke(
-                        width = if (isHighlighted || member.id == activeMember?.id) 1.6.dp else 1.dp,
-                        color = if (member.isDeceased) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline
+                        width = if (isHighlighted || member.id == activeMember?.id) 1.8.dp else 1.2.dp,
+                        color = when {
+                            member.isDeceased -> MaterialTheme.colorScheme.secondary
+                            member.lineageSide == LineageSide.MATERNAL -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f)
+                            else -> MaterialTheme.colorScheme.outline
+                        }
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("gen_list_item_${member.id}")
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (member.isDeceased) MaterialTheme.colorScheme.secondaryContainer
-                                    else MaterialTheme.colorScheme.primaryContainer
-                                ),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = if (member.isDeceased) Icons.Filled.TempleBuddhist else Icons.Filled.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = member.fullName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = resolved.suggestedAddressing,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            val meta = if (member.isDeceased && member.memorialInfo != null) {
-                                "Giỗ ${member.memorialInfo.lunarDay}/${member.memorialInfo.lunarMonth} Âm lịch • ${member.location}"
-                            } else {
-                                listOf(member.occupation, member.location).filter { it.isNotBlank() }.joinToString(" • ")
-                            }
-                            if (meta.isNotBlank()) {
-                                Text(
-                                    text = meta,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                            Box(
+                                modifier = Modifier
+                                    .size(50.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        when {
+                                            member.isDeceased -> MaterialTheme.colorScheme.secondaryContainer
+                                            member.lineageSide == LineageSide.MATERNAL -> MaterialTheme.colorScheme.tertiaryContainer
+                                            else -> MaterialTheme.colorScheme.primaryContainer
+                                        }
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (member.isDeceased) Icons.Filled.TempleBuddhist else Icons.Filled.Person,
+                                    contentDescription = null,
+                                    tint = if (member.lineageSide == LineageSide.MATERNAL) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(26.dp)
                                 )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = member.fullName,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = "${member.lineageSide.displayLabel} • ${resolved.suggestedAddressing}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (member.lineageSide == LineageSide.MATERNAL) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                                )
+                                if (member.aliases.isNotEmpty()) {
+                                    Text(
+                                        text = "Thường gọi: ${member.aliases.joinToString(", ")}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                val meta = if (member.isDeceased && member.memorialInfo != null) {
+                                    "Giỗ ${member.memorialInfo.lunarDay}/${member.memorialInfo.lunarMonth} Âm lịch • ${member.location}"
+                                } else {
+                                    listOf(member.phone, member.location).filter { it.isNotBlank() }.joinToString(" • ")
+                                }
+                                if (meta.isNotBlank()) {
+                                    Text(
+                                        text = meta,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+
+                        // Các nút liên lạc 1 cột trực tiếp ngay trên danh bạ cây gia phả
+                        if (!member.isDeceased) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (member.phone.isNotBlank()) {
+                                    Button(
+                                        onClick = { ClanIntentHelper.dialPhone(context, member.phone) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = btnHeight)
+                                            .testTag("tree_list_call_${member.id}")
+                                    ) {
+                                        Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(20.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Gọi điện ngay (${member.phone})")
+                                    }
+                                }
+                                if (member.zaloLink.isNotBlank() || member.phone.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = { ClanIntentHelper.openZalo(context, member.zaloLink, member.phone) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.4.dp, MaterialTheme.colorScheme.primary),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = btnHeight)
+                                            .testTag("tree_list_zalo_${member.id}")
+                                    ) {
+                                        Icon(Icons.Filled.Forum, contentDescription = null, modifier = Modifier.size(20.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Nhắn / Gọi Zalo")
+                                    }
+                                }
+                                if (hasMessenger) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            ClanIntentHelper.openMessenger(
+                                                context = context,
+                                                messengerUrl = member.messengerUrl,
+                                                fallbackFacebookUrl = member.facebookUrl
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = btnHeight)
+                                            .testTag("tree_list_messenger_${member.id}")
+                                    ) {
+                                        Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(20.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Nhắn Messenger")
+                                    }
+                                }
+                                if (hasFacebook) {
+                                    OutlinedButton(
+                                        onClick = { ClanIntentHelper.openFacebook(context, member.facebookUrl) },
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = btnHeight)
+                                            .testTag("tree_list_facebook_${member.id}")
+                                    ) {
+                                        Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(20.dp))
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text("Xem trang Facebook")
+                                    }
+                                }
+                                OutlinedButton(
+                                    onClick = { onEditContact(member) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .testTag("tree_list_edit_${member.id}")
+                                ) {
+                                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Sửa SĐT / Zalo / Facebook / Nhánh")
+                                }
+                            }
+                        } else if (member.memorialInfo?.graveLat != null && member.memorialInfo.graveLng != null) {
+                            Button(
+                                onClick = {
+                                    ClanIntentHelper.openGoogleMaps(
+                                        context = context,
+                                        lat = member.memorialInfo.graveLat,
+                                        lng = member.memorialInfo.graveLng,
+                                        label = "Phần mộ ${member.fullName}"
+                                    )
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = btnHeight)
+                            ) {
+                                Icon(Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Chỉ đường tới phần mộ")
                             }
                         }
                     }
@@ -770,6 +1223,7 @@ private fun MemberTreeDetailSheet(
     allMembers: List<Member>,
     relationships: List<Relationship>,
     activeMember: Member?,
+    onEditContact: () -> Unit,
     onSetAsActiveMember: () -> Unit,
     onAskAi: () -> Unit,
     onDismiss: () -> Unit
@@ -828,7 +1282,7 @@ private fun MemberTreeDetailSheet(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Đời thứ ${member.generation}" +
+                        text = "${member.lineageSide.displayLabel} • Đời thứ ${member.generation}" +
                             (if (member.aliases.isNotEmpty()) " • ${member.aliases.joinToString(", ")}" else ""),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -894,31 +1348,73 @@ private fun MemberTreeDetailSheet(
                 }
             }
 
-            // Các nút thao tác 1 chạm
-            if (!member.isDeceased && member.phone.isNotBlank()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = { ClanIntentHelper.dialPhone(context, member.phone) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_call_phone))
+            // Các nút liên lạc 1 chạm (1 cột rõ ràng: Gọi điện, Zalo, Messenger, Facebook)
+            if (!member.isDeceased) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (member.phone.isNotBlank()) {
+                        Button(
+                            onClick = { ClanIntentHelper.dialPhone(context, member.phone) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                        ) {
+                            Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("${stringResource(R.string.action_call_phone)} (${member.phone})")
+                        }
+                    }
+                    if (member.zaloLink.isNotBlank() || member.phone.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = { ClanIntentHelper.openZalo(context, member.zaloLink, member.phone) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Filled.Forum, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.action_message_zalo))
+                        }
+                    }
+                    if (member.messengerUrl.isNotBlank() || member.facebookUrl.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                ClanIntentHelper.openMessenger(
+                                    context = context,
+                                    messengerUrl = member.messengerUrl,
+                                    fallbackFacebookUrl = member.facebookUrl
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Filled.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.action_message_messenger))
+                        }
+                    }
+                    if (member.facebookUrl.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = { ClanIntentHelper.openFacebook(context, member.facebookUrl) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Filled.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.action_open_facebook))
+                        }
                     }
                     OutlinedButton(
-                        onClick = { ClanIntentHelper.openZalo(context, member.zaloLink, member.phone) },
+                        onClick = onEditContact,
                         modifier = Modifier
-                            .weight(1f)
+                            .fillMaxWidth()
                             .heightIn(min = 48.dp)
+                            .testTag("tree_sheet_edit_contact")
                     ) {
-                        Icon(Icons.Filled.Forum, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_message_zalo))
+                        Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Sửa SĐT / Zalo / Facebook / Nhánh")
                     }
                 }
             }
@@ -987,13 +1483,17 @@ private fun AddMemberVisualDialog(
         lunarDay: Int?,
         lunarMonth: Int?,
         relatedMemberId: String?,
-        relationType: RelationType?
+        relationType: RelationType?,
+        lineageSide: LineageSide,
+        facebookUrl: String
     ) -> Unit
 ) {
     var fullName by remember { mutableStateOf("") }
     var aliases by remember { mutableStateOf("") }
     var generationText by remember { mutableStateOf("5") }
     var phone by remember { mutableStateOf("") }
+    var facebookUrl by remember { mutableStateOf("") }
+    var lineageSide by remember { mutableStateOf(LineageSide.PATERNAL) }
     var location by remember { mutableStateOf("Nghệ An") }
     var occupation by remember { mutableStateOf("") }
     var isDeceased by remember { mutableStateOf(false) }
@@ -1048,6 +1548,28 @@ private fun AddMemberVisualDialog(
                         singleLine = true,
                         modifier = Modifier.weight(0.6f)
                     )
+                }
+                OutlinedTextField(
+                    value = facebookUrl,
+                    onValueChange = { facebookUrl = it },
+                    label = { Text("Facebook (tuỳ chọn, ví dụ: fb.com/ten)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    text = "Nhánh gia đình (Bên Nội / Bên Ngoại):",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LineageSide.entries.forEach { side ->
+                        FilterChip(
+                            selected = lineageSide == side,
+                            onClick = { lineageSide = side },
+                            label = { Text(side.displayLabel) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
                 OutlinedTextField(
                     value = occupation,
@@ -1143,7 +1665,9 @@ private fun AddMemberVisualDialog(
                         lunarDayText.toIntOrNull(),
                         lunarMonthText.toIntOrNull(),
                         selectedParentId,
-                        if (selectedParentId != null) selectedRelation else null
+                        if (selectedParentId != null) selectedRelation else null,
+                        lineageSide,
+                        facebookUrl
                     )
                 },
                 enabled = fullName.trim().length >= 2

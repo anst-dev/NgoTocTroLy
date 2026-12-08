@@ -24,13 +24,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.TempleBuddhist
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,11 +64,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.domain.model.AppUiMode
 import com.example.ui.chat.AppTab
 import com.example.ui.chat.ChatPaneContent
 import com.example.ui.chat.ChatViewModel
+import com.example.ui.chat.SeniorTab
 import com.example.ui.chat.components.ProfileAdminSheet
 import com.example.ui.directory.ClanDirectoryScreen
+import com.example.ui.genealogy.AiGenealogyImportSheet
+import com.example.ui.genealogy.PhoneContactLinkSheet
+import com.example.ui.senior.SeniorContactsScreen
+import com.example.ui.senior.SeniorMemorialsScreen
 import com.example.ui.tree.FamilyTreeScreen
 
 private data class NavTabSpec(
@@ -75,14 +85,15 @@ private data class NavTabSpec(
     val testTag: String
 )
 
+private data class SeniorNavTabSpec(
+    val tab: SeniorTab,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+)
+
 private val APP_TABS = listOf(
-    NavTabSpec(
-        tab = AppTab.CHAT,
-        labelRes = R.string.nav_tab_chat,
-        selectedIcon = Icons.Filled.ChatBubble,
-        unselectedIcon = Icons.Outlined.ChatBubbleOutline,
-        testTag = "nav_tab_chat"
-    ),
     NavTabSpec(
         tab = AppTab.TREE,
         labelRes = R.string.nav_tab_tree,
@@ -91,11 +102,42 @@ private val APP_TABS = listOf(
         testTag = "nav_tab_tree"
     ),
     NavTabSpec(
+        tab = AppTab.CHAT,
+        labelRes = R.string.nav_tab_chat,
+        selectedIcon = Icons.Filled.ChatBubble,
+        unselectedIcon = Icons.Outlined.ChatBubbleOutline,
+        testTag = "nav_tab_chat"
+    ),
+    NavTabSpec(
         tab = AppTab.DIRECTORY,
         labelRes = R.string.nav_tab_directory,
         selectedIcon = Icons.Filled.Dashboard,
         unselectedIcon = Icons.Outlined.Dashboard,
         testTag = "nav_tab_directory"
+    )
+)
+
+private val SENIOR_TABS = listOf(
+    SeniorNavTabSpec(
+        tab = SeniorTab.TREE,
+        labelRes = R.string.senior_tab_tree,
+        selectedIcon = Icons.Filled.AccountTree,
+        unselectedIcon = Icons.Outlined.AccountTree,
+        testTag = "senior_nav_tree"
+    ),
+    SeniorNavTabSpec(
+        tab = SeniorTab.MEMORIALS,
+        labelRes = R.string.senior_tab_memorials,
+        selectedIcon = Icons.Filled.CalendarMonth,
+        unselectedIcon = Icons.Outlined.CalendarMonth,
+        testTag = "senior_nav_memorials"
+    ),
+    SeniorNavTabSpec(
+        tab = SeniorTab.ASSISTANT,
+        labelRes = R.string.senior_tab_assistant,
+        selectedIcon = Icons.Filled.ChatBubble,
+        unselectedIcon = Icons.Outlined.ChatBubbleOutline,
+        testTag = "senior_nav_assistant"
     )
 )
 
@@ -107,10 +149,13 @@ fun NgoTocAppShell(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val activity = LocalContext.current as? Activity
+    val isSeniorMode = uiState.uiMode == AppUiMode.SENIOR
 
-    // Nút Back từ Sơ đồ cây hoặc Chi họ quay về màn hình Trợ lý AI
-    BackHandler(enabled = uiState.selectedTab != AppTab.CHAT) {
-        viewModel.selectTab(AppTab.CHAT)
+    BackHandler(enabled = isSeniorMode && uiState.selectedSeniorTab != SeniorTab.TREE) {
+        viewModel.selectSeniorTab(SeniorTab.TREE)
+    }
+    BackHandler(enabled = !isSeniorMode && uiState.selectedTab != AppTab.TREE) {
+        viewModel.selectTab(AppTab.TREE)
     }
 
     LaunchedEffect(uiState.bannerErrorMessage) {
@@ -130,6 +175,8 @@ fun NgoTocAppShell(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 SharedNgoTocTopBar(
+                    uiMode = uiState.uiMode,
+                    selectedSeniorTab = uiState.selectedSeniorTab,
                     selectedTab = uiState.selectedTab,
                     activeMemberName = uiState.activeMember?.fullName,
                     isTtsEnabled = uiState.isTtsAutoReadEnabled,
@@ -145,31 +192,61 @@ fun NgoTocAppShell(
                         tonalElevation = 4.dp,
                         modifier = Modifier.testTag("main_navigation_bar")
                     ) {
-                        APP_TABS.forEach { spec ->
-                            val selected = uiState.selectedTab == spec.tab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { viewModel.selectTab(spec.tab) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) spec.selectedIcon else spec.unselectedIcon,
-                                        contentDescription = stringResource(spec.labelRes)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = stringResource(spec.labelRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                                ),
-                                modifier = Modifier.testTag(spec.testTag)
-                            )
+                        if (isSeniorMode) {
+                            SENIOR_TABS.forEach { spec ->
+                                val selected = uiState.selectedSeniorTab == spec.tab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { viewModel.selectSeniorTab(spec.tab) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) spec.selectedIcon else spec.unselectedIcon,
+                                            contentDescription = stringResource(spec.labelRes)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(spec.labelRes),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                    ),
+                                    modifier = Modifier.testTag(spec.testTag)
+                                )
+                            }
+                        } else {
+                            APP_TABS.forEach { spec ->
+                                val selected = uiState.selectedTab == spec.tab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { viewModel.selectTab(spec.tab) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) spec.selectedIcon else spec.unselectedIcon,
+                                            contentDescription = stringResource(spec.labelRes)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = stringResource(spec.labelRes),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
+                                    ),
+                                    modifier = Modifier.testTag(spec.testTag)
+                                )
+                            }
                         }
                     }
                 }
@@ -187,58 +264,131 @@ fun NgoTocAppShell(
                             .fillMaxHeight()
                             .testTag("main_navigation_rail")
                     ) {
-                        APP_TABS.forEach { spec ->
-                            val selected = uiState.selectedTab == spec.tab
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { viewModel.selectTab(spec.tab) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) spec.selectedIcon else spec.unselectedIcon,
-                                        contentDescription = stringResource(spec.labelRes)
-                                    )
-                                },
-                                label = { Text(stringResource(spec.labelRes)) },
-                                modifier = Modifier.testTag(spec.testTag)
-                            )
+                        if (isSeniorMode) {
+                            SENIOR_TABS.forEach { spec ->
+                                val selected = uiState.selectedSeniorTab == spec.tab
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { viewModel.selectSeniorTab(spec.tab) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) spec.selectedIcon else spec.unselectedIcon,
+                                            contentDescription = stringResource(spec.labelRes)
+                                        )
+                                    },
+                                    label = { Text(stringResource(spec.labelRes)) },
+                                    modifier = Modifier.testTag(spec.testTag)
+                                )
+                            }
+                        } else {
+                            APP_TABS.forEach { spec ->
+                                val selected = uiState.selectedTab == spec.tab
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = { viewModel.selectTab(spec.tab) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) spec.selectedIcon else spec.unselectedIcon,
+                                            contentDescription = stringResource(spec.labelRes)
+                                        )
+                                    },
+                                    label = { Text(stringResource(spec.labelRes)) },
+                                    modifier = Modifier.testTag(spec.testTag)
+                                )
+                            }
                         }
                     }
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    when (uiState.selectedTab) {
-                        AppTab.CHAT -> ChatPaneContent(
-                            viewModel = viewModel,
-                            snackbarHostState = snackbarHostState,
-                            applyBottomNavBarPadding = useNavRail
-                        )
+                    if (isSeniorMode) {
+                        when (uiState.selectedSeniorTab) {
+                            SeniorTab.TREE, SeniorTab.CONTACTS -> FamilyTreeScreen(
+                                members = uiState.allMembers,
+                                relationships = uiState.relationships,
+                                activeMember = uiState.activeMember,
+                                isSeniorMode = true,
+                                hideDeceased = uiState.hideDeceasedInContacts,
+                                selectedLineageFilter = uiState.selectedLineageFilter,
+                                onSelectLineageFilter = viewModel::setLineageFilter,
+                                onToggleHideDeceased = viewModel::toggleHideDeceasedInContacts,
+                                onOpenAiGenealogyImport = { viewModel.setAiGenealogySheetVisible(true) },
+                                onOpenPhoneContactLinker = { viewModel.setPhoneContactLinkSheetVisible(true) },
+                                onUpdateMemberContact = viewModel::updateMemberContactInfo,
+                                onSelectAsActiveMember = viewModel::selectActiveMember,
+                                onAskAiAboutMember = { member ->
+                                    viewModel.selectSeniorTab(SeniorTab.ASSISTANT)
+                                    viewModel.sendTextQuery("Tìm ${member.fullName}")
+                                },
+                                onAddMemberDirectly = viewModel::addMemberDirectly
+                            )
 
-                        AppTab.TREE -> FamilyTreeScreen(
-                            members = uiState.allMembers,
-                            relationships = uiState.relationships,
-                            activeMember = uiState.activeMember,
-                            onSelectAsActiveMember = viewModel::selectActiveMember,
-                            onAskAiAboutMember = { member ->
-                                viewModel.askAiFromOtherTab("Tìm ${member.fullName}")
-                            },
-                            onAddMemberDirectly = viewModel::addMemberDirectly
-                        )
+                            SeniorTab.MEMORIALS -> SeniorMemorialsScreen(
+                                upcomingMemorials = uiState.upcomingMemorials,
+                                selectedLineageFilter = uiState.selectedLineageFilter,
+                                speakingMessageId = uiState.speakingMessageId,
+                                onSelectLineageFilter = viewModel::setLineageFilter,
+                                onToggleSpeak = viewModel::toggleSpeakMessage,
+                                onOpenAiGenealogyImport = { viewModel.setAiGenealogySheetVisible(true) }
+                            )
 
-                        AppTab.DIRECTORY -> ClanDirectoryScreen(
-                            upcomingMemorials = uiState.upcomingMemorials,
-                            tetSchedules = uiState.tetSchedules,
-                            allMembers = uiState.allMembers,
-                            supportRequests = uiState.supportRequests,
-                            knowledgeItems = uiState.knowledgeItems,
-                            activeMember = uiState.activeMember,
-                            isAdminOrElder = uiState.isAdminOrElder,
-                            speakingMessageId = uiState.speakingMessageId,
-                            onTetRsvpSelected = viewModel::updateTetRsvpDirect,
-                            onCreateTetSchedule = viewModel::createTetScheduleDirectly,
-                            onToggleSupportResolved = viewModel::toggleSupportResolvedDirect,
-                            onCreateSupportRequest = viewModel::createSupportRequestDirectly,
-                            onToggleSpeak = viewModel::toggleSpeakMessage
-                        )
+                            SeniorTab.ASSISTANT -> ChatPaneContent(
+                                viewModel = viewModel,
+                                snackbarHostState = snackbarHostState,
+                                applyBottomNavBarPadding = useNavRail
+                            )
+                        }
+                    } else {
+                        when (uiState.selectedTab) {
+                            AppTab.TREE -> FamilyTreeScreen(
+                                members = uiState.allMembers,
+                                relationships = uiState.relationships,
+                                activeMember = uiState.activeMember,
+                                isSeniorMode = false,
+                                hideDeceased = uiState.hideDeceasedInContacts,
+                                selectedLineageFilter = uiState.selectedLineageFilter,
+                                onSelectLineageFilter = viewModel::setLineageFilter,
+                                onToggleHideDeceased = viewModel::toggleHideDeceasedInContacts,
+                                onOpenAiGenealogyImport = { viewModel.setAiGenealogySheetVisible(true) },
+                                onOpenPhoneContactLinker = { viewModel.setPhoneContactLinkSheetVisible(true) },
+                                onUpdateMemberContact = viewModel::updateMemberContactInfo,
+                                onSelectAsActiveMember = viewModel::selectActiveMember,
+                                onAskAiAboutMember = { member ->
+                                    viewModel.askAiFromOtherTab("Tìm ${member.fullName}")
+                                },
+                                onAddMemberDirectly = viewModel::addMemberDirectly
+                            )
+
+                            AppTab.CHAT -> ChatPaneContent(
+                                viewModel = viewModel,
+                                snackbarHostState = snackbarHostState,
+                                applyBottomNavBarPadding = useNavRail
+                            )
+
+                            AppTab.DIRECTORY -> ClanDirectoryScreen(
+                                upcomingMemorials = uiState.upcomingMemorials,
+                                tetSchedules = uiState.tetSchedules,
+                                allMembers = uiState.allMembers,
+                                relationships = uiState.relationships,
+                                supportRequests = uiState.supportRequests,
+                                knowledgeItems = uiState.knowledgeItems,
+                                activeMember = uiState.activeMember,
+                                isAdminOrElder = uiState.isAdminOrElder,
+                                hideDeceasedInContacts = uiState.hideDeceasedInContacts,
+                                selectedLineageFilter = uiState.selectedLineageFilter,
+                                speakingMessageId = uiState.speakingMessageId,
+                                onSelectLineageFilter = viewModel::setLineageFilter,
+                                onOpenAiGenealogyImport = { viewModel.setAiGenealogySheetVisible(true) },
+                                onOpenPhoneContactLinker = { viewModel.setPhoneContactLinkSheetVisible(true) },
+                                onOpenSettings = { viewModel.setProfileSheetVisible(true) },
+                                onUpdateMemberContact = viewModel::updateMemberContactInfo,
+                                onTetRsvpSelected = viewModel::updateTetRsvpDirect,
+                                onCreateTetSchedule = viewModel::createTetScheduleDirectly,
+                                onToggleSupportResolved = viewModel::toggleSupportResolvedDirect,
+                                onCreateSupportRequest = viewModel::createSupportRequestDirectly,
+                                onToggleSpeak = viewModel::toggleSpeakMessage
+                            )
+                        }
                     }
                 }
             }
@@ -249,11 +399,17 @@ fun NgoTocAppShell(
         ProfileAdminSheet(
             activeMember = uiState.activeMember,
             allMembers = uiState.allMembers,
+            uiMode = uiState.uiMode,
+            hideDeceasedInContacts = uiState.hideDeceasedInContacts,
             largeTextMode = uiState.largeTextMode,
             isAdminOrElder = uiState.isAdminOrElder,
             knowledgeCount = uiState.knowledgeCount,
             authState = uiState.authState,
             isCloudGeminiConnected = uiState.isCloudGeminiConnected,
+            onSelectUiMode = viewModel::setUiMode,
+            onToggleHideDeceased = viewModel::toggleHideDeceasedInContacts,
+            onOpenAiGenealogyImport = { viewModel.setAiGenealogySheetVisible(true) },
+            onOpenPhoneContactLinker = { viewModel.setPhoneContactLinkSheetVisible(true) },
             onSelectActiveMember = viewModel::selectActiveMember,
             onToggleLargeText = viewModel::toggleLargeTextMode,
             onToggleAdminOrElder = viewModel::toggleAdminOrElder,
@@ -264,25 +420,68 @@ fun NgoTocAppShell(
             onSyncCloudSeed = viewModel::syncSeedDataToCloud,
             onQuickPromptAndClose = { prompt ->
                 viewModel.setProfileSheetVisible(false)
-                viewModel.askAiFromOtherTab(prompt)
+                if (isSeniorMode) {
+                    viewModel.selectSeniorTab(SeniorTab.ASSISTANT)
+                    viewModel.sendTextQuery(prompt)
+                } else {
+                    viewModel.askAiFromOtherTab(prompt)
+                }
             },
             onDismiss = { viewModel.setProfileSheetVisible(false) }
+        )
+    }
+
+    if (uiState.showAiGenealogySheet) {
+        AiGenealogyImportSheet(
+            state = uiState.aiGenealogyState,
+            onAnalyzeText = viewModel::analyzeGenealogyFreeText,
+            onToggleSuggestion = viewModel::toggleAiGenealogySuggestion,
+            onChangeSuggestionSide = viewModel::updateAiGenealogySuggestionSide,
+            onEditSuggestion = viewModel::updateAiGenealogySuggestion,
+            onCommitSelected = viewModel::commitSelectedAiGenealogySuggestions,
+            onReset = viewModel::resetAiGenealogyState,
+            onDismiss = { viewModel.setAiGenealogySheetVisible(false) }
+        )
+    }
+
+    if (uiState.showPhoneContactLinkSheet) {
+        PhoneContactLinkSheet(
+            allMembers = uiState.allMembers,
+            activeMember = uiState.activeMember,
+            onConfirmLinkContact = viewModel::linkPhoneContactToFamilyTree,
+            onDismiss = { viewModel.setPhoneContactLinkSheetVisible(false) }
         )
     }
 }
 
 @Composable
 private fun SharedNgoTocTopBar(
+    uiMode: AppUiMode,
+    selectedSeniorTab: SeniorTab,
     selectedTab: AppTab,
     activeMemberName: String?,
     isTtsEnabled: Boolean,
     onToggleTts: () -> Unit,
     onOpenProfile: () -> Unit
 ) {
-    val titleText = when (selectedTab) {
-        AppTab.CHAT -> stringResource(R.string.app_name)
-        AppTab.TREE -> stringResource(R.string.tree_title)
-        AppTab.DIRECTORY -> "Tiện ích Chi họ Ngô"
+    val titleText = if (uiMode == AppUiMode.SENIOR) {
+        when (selectedSeniorTab) {
+            SeniorTab.TREE, SeniorTab.CONTACTS -> "Cây Gia Phả & Danh Bạ"
+            SeniorTab.MEMORIALS -> "Ngày Giỗ Tổ Tiên"
+            SeniorTab.ASSISTANT -> "Trợ lý Ngô Tộc AI"
+        }
+    } else {
+        when (selectedTab) {
+            AppTab.TREE -> stringResource(R.string.tree_title)
+            AppTab.CHAT -> stringResource(R.string.app_name)
+            AppTab.DIRECTORY -> "Tiện ích Chi họ Ngô"
+        }
+    }
+
+    val subtitleText = if (uiMode == AppUiMode.SENIOR) {
+        activeMemberName?.let { "Chào $it • Bản Người Cao Tuổi" } ?: "Bản Người Cao Tuổi (1 cột)"
+    } else {
+        activeMemberName?.let { "Xin chào, $it" } ?: stringResource(R.string.app_subtitle)
     }
 
     Surface(
@@ -323,8 +522,7 @@ private fun SharedNgoTocTopBar(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = activeMemberName?.let { "Xin chào, $it" }
-                        ?: stringResource(R.string.app_subtitle),
+                    text = subtitleText,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

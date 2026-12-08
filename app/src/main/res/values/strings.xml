@@ -54,21 +54,22 @@
 
     <!-- Main Navigation Tabs -->
     <string name="nav_tab_chat">Trợ lý AI</string>
-    <string name="nav_tab_tree">Sơ đồ cây</string>
+    <string name="nav_tab_tree">Cây danh bạ</string>
     <string name="nav_tab_directory">Chi họ</string>
 
     <!-- Family Tree -->
-    <string name="tree_title">Sơ đồ Gia phả Họ Ngô</string>
+    <string name="tree_title">Cây Gia Phả &amp; Danh Bạ</string>
     <string name="tree_mode_diagram">Sơ đồ cây</string>
-    <string name="tree_mode_list">Theo từng đời</string>
-    <string name="tree_search_placeholder">Tìm tên hoặc biệt danh trong cây…</string>
-    <string name="tree_add_member">Thêm thành viên</string>
+    <string name="tree_mode_list">Danh bạ 1 cột</string>
+    <string name="tree_search_placeholder">Tìm tên, biệt danh hoặc SĐT…</string>
+    <string name="tree_add_member">Thêm người</string>
     <string name="tree_zoom_in_desc">Phóng to sơ đồ cây</string>
     <string name="tree_zoom_out_desc">Thu nhỏ sơ đồ cây</string>
     <string name="tree_reset_view_desc">Đặt lại góc nhìn sơ đồ</string>
     <string name="tree_ask_ai_about">Hỏi Trợ lý AI về người này</string>
 
     <!-- Visual Clan Hub -->
+    <string name="hub_section_contacts">Danh bạ</string>
     <string name="hub_section_memorials">Ngày giỗ</string>
     <string name="hub_section_tet">Chúc Tết</string>
     <string name="hub_section_mentors">Mentor</string>
@@ -76,4 +77,12 @@
     <string name="hub_section_history">Lịch sử</string>
     <string name="hub_add_tet_plan">Lập tuyến chúc Tết</string>
     <string name="hub_add_support">Tạo yêu cầu hỗ trợ</string>
+
+    <!-- Senior Mode & Social Links -->
+    <string name="senior_tab_contacts">Danh bạ</string>
+    <string name="senior_tab_memorials">Ngày giỗ</string>
+    <string name="senior_tab_tree">Cây danh bạ</string>
+    <string name="senior_tab_assistant">Hỏi AI</string>
+    <string name="action_message_messenger">Nhắn Messenger</string>
+    <string name="action_open_facebook">Xem Facebook</string>
 </resources>

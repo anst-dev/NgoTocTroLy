@@ -347,35 +347,70 @@ fun MemberRichCard(
                 }
             }
 
-            if (!member.isDeceased && (member.phone.isNotBlank() || member.zaloLink.isNotBlank())) {
+            if (!member.isDeceased) {
                 Spacer(modifier = Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = { ClanIntentHelper.dialPhone(context, member.phone) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("member_call_button_${member.id}"),
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_call_phone))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (member.phone.isNotBlank()) {
+                        Button(
+                            onClick = { ClanIntentHelper.dialPhone(context, member.phone) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                                .testTag("member_call_button_${member.id}"),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Icon(Icons.Filled.Call, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("${stringResource(R.string.action_call_phone)} (${member.phone})")
+                        }
                     }
-                    OutlinedButton(
-                        onClick = { ClanIntentHelper.openZalo(context, member.zaloLink, member.phone) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("member_zalo_button_${member.id}"),
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Icon(Icons.Filled.Forum, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_message_zalo))
+                    if (member.zaloLink.isNotBlank() || member.phone.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = { ClanIntentHelper.openZalo(context, member.zaloLink, member.phone) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("member_zalo_button_${member.id}"),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Icon(Icons.Filled.Forum, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.action_message_zalo))
+                        }
+                    }
+                    if (member.messengerUrl.isNotBlank() || member.facebookUrl.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = {
+                                ClanIntentHelper.openMessenger(
+                                    context = context,
+                                    messengerUrl = member.messengerUrl,
+                                    fallbackFacebookUrl = member.facebookUrl
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("member_messenger_button_${member.id}"),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Icon(Icons.Filled.Forum, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.action_message_messenger))
+                        }
+                    }
+                    if (member.facebookUrl.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = { ClanIntentHelper.openFacebook(context, member.facebookUrl) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("member_facebook_button_${member.id}"),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.action_open_facebook))
+                        }
                     }
                 }
             } else if (member.isDeceased && member.memorialInfo?.graveLat != null && member.memorialInfo.graveLng != null) {

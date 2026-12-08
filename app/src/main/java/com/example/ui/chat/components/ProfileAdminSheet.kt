@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.auth.ClanAuthState
+import com.example.domain.model.AppUiMode
 import com.example.domain.model.Member
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,11 +64,17 @@ import com.example.domain.model.Member
 fun ProfileAdminSheet(
     activeMember: Member?,
     allMembers: List<Member>,
+    uiMode: AppUiMode = AppUiMode.SENIOR,
+    hideDeceasedInContacts: Boolean = true,
     largeTextMode: Boolean,
     isAdminOrElder: Boolean,
     knowledgeCount: Int,
     authState: ClanAuthState = ClanAuthState(),
     isCloudGeminiConnected: Boolean = false,
+    onSelectUiMode: (AppUiMode) -> Unit = {},
+    onToggleHideDeceased: () -> Unit = {},
+    onOpenAiGenealogyImport: () -> Unit = {},
+    onOpenPhoneContactLinker: () -> Unit = {},
     onSelectActiveMember: (Member) -> Unit,
     onToggleLargeText: () -> Unit,
     onToggleAdminOrElder: () -> Unit,
@@ -105,13 +112,110 @@ fun ProfileAdminSheet(
                 color = MaterialTheme.colorScheme.primary
             )
 
-            // Tùy chọn trợ năng & quyền quản trị
+            // Chọn 1 trong 2 phiên bản giao diện (Người Cao Tuổi ưu tiên mặc định / Đầy đủ)
+            Text(
+                text = "Phiên bản giao diện ứng dụng",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val modeOptions = listOf(
+                    Triple(
+                        AppUiMode.SENIOR,
+                        "Phiên bản Người Cao Tuổi (Khuyên dùng)",
+                        "Thiết kế 1 cột, chữ to dễ đọc, tập trung Danh bạ hằng ngày, Ngày giỗ & Cập nhật AI đơn giản."
+                    ),
+                    Triple(
+                        AppUiMode.STANDARD,
+                        "Phiên bản Đầy đủ (Con cháu / Quản trị)",
+                        "Đầy đủ Chat Trợ lý AI, Sơ đồ cây gia phả, Lịch chúc Tết, Mentor, Vòng tròn hỗ trợ & Lịch sử."
+                    )
+                )
+                modeOptions.forEach { (mode, title, desc) ->
+                    val selected = uiMode == mode
+                    Surface(
+                        onClick = { onSelectUiMode(mode) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(
+                            width = if (selected) 1.8.dp else 1.dp,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 58.dp)
+                            .testTag("select_ui_mode_${mode.name.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = desc,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (selected) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = "Đang chọn",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Tùy chọn danh bạ hằng ngày, trợ năng & quyền quản trị
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                 shape = MaterialTheme.shapes.medium,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clickable { onToggleHideDeceased() }
+                            .testTag("toggle_hide_deceased_row"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Ẩn người đã khuất trong danh bạ hằng ngày",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = "Bật để danh bạ chỉ hiện người thân liên lạc hằng ngày (vẫn xem đủ ở mục Ngày giỗ & Cây gia phả).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = hideDeceasedInContacts,
+                            onCheckedChange = { onToggleHideDeceased() },
+                            modifier = Modifier.testTag("switch_hide_deceased")
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -144,7 +248,7 @@ fun ProfileAdminSheet(
                             }
                         }
                         Switch(
-                            checked = largeTextMode,
+                            checked = largeTextMode || uiMode == AppUiMode.SENIOR,
                             onCheckedChange = { onToggleLargeText() },
                             modifier = Modifier.testTag("switch_large_text")
                         )
@@ -192,6 +296,36 @@ fun ProfileAdminSheet(
                             modifier = Modifier.testTag("switch_admin_mode")
                         )
                     }
+                }
+            }
+
+            // Lối tắt đóng góp gia phả nhanh
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onOpenAiGenealogyImport()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("sheet_open_ai_genealogy_btn")
+                ) {
+                    Text("Cập nhật gia phả bằng văn bản (AI)")
+                }
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenPhoneContactLinker()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .testTag("sheet_open_phone_contacts_btn")
+                ) {
+                    Text("Đọc danh bạ điện thoại nối vào cây")
                 }
             }
 
@@ -488,7 +622,7 @@ fun ProfileAdminSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (isCloudGeminiConnected) {
-                                "Gemini AI trực tuyến: Đã bật Firebase AI Logic (Gemini 3.8 Flash)"
+                                "Gemini AI trực tuyến: Đã bật Firebase AI Logic (Gemini 4 Hydrogen)"
                             } else {
                                 "Gemini AI trực tuyến: Đang dùng chế độ mẫu (cần bật Firebase AI Logic)"
                             },

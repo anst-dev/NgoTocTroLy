@@ -182,12 +182,18 @@ service cloud.firestore {
     }
 
     function isValidMember(data, memberId) {
-      let allowedFields = [
+      let requiredFields = [
         'id', 'full_name', 'aliases', 'generation', 'is_deceased',
         'avatar_url', 'phone', 'zalo_link', 'location', 'occupation',
         'mentor_tags', 'is_mentor_available', 'memorial_info'
       ];
-      return hasRequiredFields(data, allowedFields) &&
+      let allowedFields = [
+        'id', 'full_name', 'aliases', 'generation', 'is_deceased',
+        'avatar_url', 'phone', 'zalo_link', 'facebook_url', 'messenger_url',
+        'lineage_side', 'location', 'occupation',
+        'mentor_tags', 'is_mentor_available', 'memorial_info'
+      ];
+      return hasRequiredFields(data, requiredFields) &&
         hasOnlyAllowedFields(data, allowedFields) &&
         isValidString(data.id, 1, 128) &&
         data.id == memberId &&
@@ -200,6 +206,9 @@ service cloud.firestore {
         isValidString(data.phone, 0, 30) &&
         isValidString(data.zalo_link, 0, 300) &&
         (data.zalo_link == '' || isValidUrl(data.zalo_link)) &&
+        (!('facebook_url' in data) || (isValidString(data.facebook_url, 0, 300) && (data.facebook_url == '' || isValidUrl(data.facebook_url)))) &&
+        (!('messenger_url' in data) || (isValidString(data.messenger_url, 0, 300) && (data.messenger_url == '' || isValidUrl(data.messenger_url)))) &&
+        (!('lineage_side' in data) || data.lineage_side in ['PATERNAL', 'MATERNAL', 'IN_LAW']) &&
         isValidString(data.location, 0, 200) &&
         isValidString(data.occupation, 0, 150) &&
         isValidList(data.mentor_tags, 20) &&

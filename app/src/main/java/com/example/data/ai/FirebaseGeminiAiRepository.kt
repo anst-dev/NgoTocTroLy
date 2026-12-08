@@ -506,8 +506,18 @@ class FirebaseGeminiAiRepository(
 
     private fun buildModel(modelName: String): GenerativeModel {
         val ai = Firebase.ai(backend = GenerativeBackend.googleAI())
+        val thinkingLevel = if (modelName == DEFAULT_FALLBACK_MODEL) {
+            com.google.firebase.ai.type.ThinkingLevel.MINIMAL
+        } else {
+            com.google.firebase.ai.type.ThinkingLevel.LOW
+        }
         return ai.generativeModel(
             modelName = modelName,
+            generationConfig = com.google.firebase.ai.type.generationConfig {
+                thinkingConfig = com.google.firebase.ai.type.thinkingConfig {
+                    this.thinkingLevel = thinkingLevel
+                }
+            },
             tools = listOf(Tool.functionDeclarations(buildToolDeclarations())),
             systemInstruction = content(role = "system") {
                 text(NgoTocAgentContract.SYSTEM_PROMPT)
@@ -516,7 +526,7 @@ class FirebaseGeminiAiRepository(
     }
 
     private fun buildContextPrompt(activeMember: Member?, isAdminOrElder: Boolean): String {
-        val memberLabel = activeMember?.let { "${it.fullName} (id=${it.id}, đời ${it.generation})" }
+        val memberLabel = activeMember?.let { "${it.fullName} (id=${it.id}, đời ${it.generation}, ${it.lineageSide.displayLabel})" }
             ?: "Chưa chọn hồ sơ"
         return "Ngữ cảnh người đang hỏi: $memberLabel; Quyền Bô lão/Ban trị sự: $isAdminOrElder."
     }
@@ -530,7 +540,7 @@ class FirebaseGeminiAiRepository(
     )
 
     companion object {
-        const val DEFAULT_PRIMARY_MODEL = "gemini-3.8-flash"
+        const val DEFAULT_PRIMARY_MODEL = "gemini-4-hydrogen"
         const val DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 
         const val TOOL_UPCOMING_MEMORIALS = "get_upcoming_memorials"

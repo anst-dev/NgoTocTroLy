@@ -14,7 +14,7 @@ import androidx.room.TypeConverters
         SupportRequestEntity::class,
         NgoTocKnowledgeEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(NgoTocConverters::class)
@@ -31,7 +31,9 @@ abstract class NgoTocDatabase : RoomDatabase() {
                     context.applicationContext,
                     NgoTocDatabase::class.java,
                     "ngotoc_ai.db"
-                ).build().also { INSTANCE = it }
+                ).fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

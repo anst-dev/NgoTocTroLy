@@ -49,6 +49,62 @@ object ClanIntentHelper {
         openUrl(context, targetUrl)
     }
 
+    fun openMessenger(context: Context, messengerUrl: String, fallbackFacebookUrl: String = "") {
+        val normalized = normalizeMessengerUrl(messengerUrl, fallbackFacebookUrl)
+        if (normalized.isBlank()) {
+            Toast.makeText(context, "Chưa có liên kết Messenger trong hồ sơ", Toast.LENGTH_SHORT).show()
+            return
+        }
+        openUrl(context, normalized)
+    }
+
+    fun openFacebook(context: Context, facebookUrl: String) {
+        val normalized = normalizeFacebookUrl(facebookUrl)
+        if (normalized.isBlank()) {
+            Toast.makeText(context, "Chưa có liên kết Facebook trong hồ sơ", Toast.LENGTH_SHORT).show()
+            return
+        }
+        openUrl(context, normalized)
+    }
+
+    fun normalizeFacebookUrl(raw: String): String {
+        val clean = raw.trim()
+        if (clean.isBlank()) return ""
+        return when {
+            clean.startsWith("http://") || clean.startsWith("https://") -> clean
+            clean.contains("facebook.com", ignoreCase = true) || clean.contains("fb.com", ignoreCase = true) ->
+                "https://$clean"
+            else -> "https://www.facebook.com/${clean.removePrefix("@").removePrefix("/")}"
+        }
+    }
+
+    fun normalizeMessengerUrl(rawMessenger: String, fallbackFacebookUrl: String = ""): String {
+        val clean = rawMessenger.trim()
+        if (clean.isNotBlank()) {
+            return when {
+                clean.startsWith("http://") || clean.startsWith("https://") -> clean
+                clean.contains("m.me/", ignoreCase = true) -> "https://$clean"
+                else -> "https://m.me/${clean.removePrefix("@").removePrefix("/")}"
+            }
+        }
+        val fb = fallbackFacebookUrl.trim()
+        if (fb.isNotBlank()) {
+            val handle = fb
+                .removePrefix("https://")
+                .removePrefix("http://")
+                .removePrefix("www.")
+                .removePrefix("m.")
+                .removePrefix("facebook.com/")
+                .removePrefix("fb.com/")
+                .substringBefore("?")
+                .trim('/')
+            if (handle.isNotBlank() && !handle.startsWith("profile.php")) {
+                return "https://m.me/$handle"
+            }
+        }
+        return ""
+    }
+
     fun shareToZaloOrChooser(context: Context, content: String, chooserTitle: String = "Chia sẻ sang Zalo") {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"

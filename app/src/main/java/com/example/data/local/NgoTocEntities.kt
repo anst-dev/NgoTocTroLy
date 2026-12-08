@@ -3,6 +3,7 @@ package com.example.data.local
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.example.domain.model.KnowledgeCategory
+import com.example.domain.model.LineageSide
 import com.example.domain.model.Member
 import com.example.domain.model.MemorialInfo
 import com.example.domain.model.NgoTocKnowledge
@@ -24,6 +25,9 @@ data class MemberEntity(
     val avatarUrl: String,
     val phone: String,
     val zaloLink: String,
+    val facebookUrl: String = "",
+    val messengerUrl: String = "",
+    val lineageSide: LineageSide = LineageSide.PATERNAL,
     val location: String,
     val occupation: String,
     val mentorTags: List<String>,
@@ -81,6 +85,9 @@ fun MemberEntity.toDomain() = Member(
     avatarUrl = avatarUrl,
     phone = phone,
     zaloLink = zaloLink,
+    facebookUrl = facebookUrl,
+    messengerUrl = messengerUrl,
+    lineageSide = lineageSide,
     location = location,
     occupation = occupation,
     mentorTags = mentorTags,
@@ -97,6 +104,9 @@ fun Member.toEntity() = MemberEntity(
     avatarUrl = avatarUrl,
     phone = phone,
     zaloLink = zaloLink,
+    facebookUrl = facebookUrl,
+    messengerUrl = messengerUrl,
+    lineageSide = lineageSide,
     location = location,
     occupation = occupation,
     mentorTags = mentorTags,

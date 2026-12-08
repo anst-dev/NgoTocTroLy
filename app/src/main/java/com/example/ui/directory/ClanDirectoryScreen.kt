@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Celebration
+import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Diversity3
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.AlertDialog
@@ -50,8 +51,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.KnowledgeCategory
+import com.example.domain.model.LineageSide
 import com.example.domain.model.Member
 import com.example.domain.model.NgoTocKnowledge
+import com.example.domain.model.Relationship
 import com.example.domain.model.RichCardPayload
 import com.example.domain.model.RsvpStatus
 import com.example.domain.model.SupportRequest
@@ -64,8 +67,10 @@ import com.example.ui.chat.components.MemorialCardList
 import com.example.ui.chat.components.MentorListRichCard
 import com.example.ui.chat.components.SupportListRichCard
 import com.example.ui.chat.components.TetRsvpRichCard
+import com.example.ui.senior.SeniorContactsScreen
 
 enum class DirectorySection(val labelRes: Int, val icon: ImageVector) {
+    CONTACTS(R.string.hub_section_contacts, Icons.Filled.Contacts),
     MEMORIALS(R.string.hub_section_memorials, Icons.Filled.CalendarMonth),
     TET(R.string.hub_section_tet, Icons.Filled.Celebration),
     MENTORS(R.string.hub_section_mentors, Icons.Filled.Diversity3),
@@ -78,11 +83,27 @@ fun ClanDirectoryScreen(
     upcomingMemorials: List<UpcomingMemorial>,
     tetSchedules: List<TetSchedule>,
     allMembers: List<Member>,
+    relationships: List<Relationship>,
     supportRequests: List<SupportRequest>,
     knowledgeItems: List<NgoTocKnowledge>,
     activeMember: Member?,
     isAdminOrElder: Boolean,
+    hideDeceasedInContacts: Boolean,
+    selectedLineageFilter: LineageSide?,
     speakingMessageId: String?,
+    onSelectLineageFilter: (LineageSide?) -> Unit,
+    onOpenAiGenealogyImport: () -> Unit,
+    onOpenPhoneContactLinker: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onUpdateMemberContact: (
+        memberId: String,
+        phone: String,
+        facebookUrl: String,
+        messengerUrl: String,
+        location: String,
+        lineageSide: LineageSide,
+        aliasesText: String
+    ) -> Unit,
     onTetRsvpSelected: (scheduleId: String, status: RsvpStatus) -> Unit,
     onCreateTetSchedule: (title: String, startTime: String, stopsText: String, leaderName: String) -> Unit,
     onToggleSupportResolved: (requestId: String) -> Unit,
@@ -90,7 +111,7 @@ fun ClanDirectoryScreen(
     onToggleSpeak: (id: String, textToRead: String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedSection by remember { mutableStateOf(DirectorySection.MEMORIALS) }
+    var selectedSection by remember { mutableStateOf(DirectorySection.CONTACTS) }
     var selectedMentorTopic by remember { mutableStateOf("Tất cả") }
     var selectedHistoryCategory by remember { mutableStateOf<KnowledgeCategory?>(null) }
     var showAddTetDialog by remember { mutableStateOf(false) }
@@ -175,16 +196,34 @@ fun ClanDirectoryScreen(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .testTag("directory_content_list"),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                when (selectedSection) {
-                    DirectorySection.MEMORIALS -> {
+            if (selectedSection == DirectorySection.CONTACTS) {
+                SeniorContactsScreen(
+                    allMembers = allMembers,
+                    relationships = relationships,
+                    activeMember = activeMember,
+                    hideDeceased = hideDeceasedInContacts,
+                    selectedLineageFilter = selectedLineageFilter,
+                    onSelectLineageFilter = onSelectLineageFilter,
+                    onOpenAiGenealogyImport = onOpenAiGenealogyImport,
+                    onOpenPhoneContactLinker = onOpenPhoneContactLinker,
+                    onOpenSettings = onOpenSettings,
+                    onUpdateMemberContact = onUpdateMemberContact,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .testTag("directory_content_list"),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    when (selectedSection) {
+                        DirectorySection.CONTACTS -> Unit
+                        DirectorySection.MEMORIALS -> {
                         item(key = "memorial_section_header") {
                             SectionBannerHeader(
                                 title = "Lịch Giỗ Tổ Tiên (${upcomingMemorials.size})",
@@ -338,6 +377,7 @@ fun ClanDirectoryScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -308,6 +308,9 @@ object FirestoreClanMappers {
         "avatar_url" to member.avatarUrl,
         "phone" to member.phone,
         "zalo_link" to member.zaloLink,
+        "facebook_url" to member.facebookUrl,
+        "messenger_url" to member.messengerUrl,
+        "lineage_side" to member.lineageSide.name,
         "location" to member.location,
         "occupation" to member.occupation,
         "mentor_tags" to member.mentorTags,
@@ -341,6 +344,9 @@ object FirestoreClanMappers {
                 biography = m["biography"] as? String ?: ""
             )
         }
+        val lineageSide = (data["lineage_side"] as? String)
+            ?.let { runCatching { com.example.domain.model.LineageSide.valueOf(it) }.getOrNull() }
+            ?: com.example.domain.model.LineageSide.PATERNAL
         return Member(
             id = (data["id"] as? String)?.takeIf { it.isNotBlank() } ?: docId,
             fullName = fullName,
@@ -350,6 +356,9 @@ object FirestoreClanMappers {
             avatarUrl = data["avatar_url"] as? String ?: "",
             phone = data["phone"] as? String ?: "",
             zaloLink = data["zalo_link"] as? String ?: "",
+            facebookUrl = data["facebook_url"] as? String ?: "",
+            messengerUrl = data["messenger_url"] as? String ?: "",
+            lineageSide = lineageSide,
             location = data["location"] as? String ?: "",
             occupation = data["occupation"] as? String ?: "",
             mentorTags = (data["mentor_tags"] as? List<*>)?.mapNotNull { it as? String } ?: emptyList(),

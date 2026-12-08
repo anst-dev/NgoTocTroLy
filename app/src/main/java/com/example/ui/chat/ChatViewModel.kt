@@ -4,14 +4,22 @@ import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.AiGenealogyUiState
 import com.example.data.ai.AiRepository
+import com.example.data.ai.GenealogyActionType
+import com.example.data.ai.GenealogySuggestion
+import com.example.data.ai.GenealogyTextAnalyzer
 import com.example.data.auth.ClanAuthRepository
 import com.example.data.auth.ClanAuthState
 import com.example.data.auth.NoOpClanAuthRepository
+import com.example.data.local.InMemoryUserPreferencesStore
+import com.example.data.local.UserPreferencesStore
 import com.example.data.repository.ClanRepository
 import com.example.data.repository.FirestoreSyncedClanRepository
+import com.example.domain.model.AppUiMode
 import com.example.domain.model.ChatMessage
 import com.example.domain.model.ConfirmWriteState
+import com.example.domain.model.LineageSide
 import com.example.domain.model.Member
 import com.example.domain.model.MemorialInfo
 import com.example.domain.model.MessageSender
@@ -27,7 +35,10 @@ import com.example.domain.model.TetSchedule
 import com.example.domain.model.UpcomingMemorial
 import com.example.domain.util.KinshipResolver
 import com.example.domain.util.VietnameseLunarCalendar
+import com.example.platform.ClanIntentHelper
+import com.example.platform.PhoneContactsHelper
 import com.example.platform.SpeechSynthesizer
+import com.example.platform.TreeLinkRole
 import com.example.platform.VoiceRecorder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,8 +55,22 @@ enum class AppTab {
     DIRECTORY
 }
 
+enum class SeniorTab {
+    CONTACTS,
+    MEMORIALS,
+    TREE,
+    ASSISTANT
+}
+
 data class ChatUiState(
-    val selectedTab: AppTab = AppTab.CHAT,
+    val uiMode: AppUiMode = AppUiMode.SENIOR,
+    val selectedSeniorTab: SeniorTab = SeniorTab.TREE,
+    val selectedTab: AppTab = AppTab.TREE,
+    val hideDeceasedInContacts: Boolean = true,
+    val selectedLineageFilter: LineageSide? = null,
+    val showAiGenealogySheet: Boolean = false,
+    val aiGenealogyState: AiGenealogyUiState = AiGenealogyUiState.Idle,
+    val showPhoneContactLinkSheet: Boolean = false,
     val messages: List<ChatMessage> = emptyList(),
     val inputText: String = "",
     val isProcessing: Boolean = false,
@@ -76,11 +101,18 @@ class ChatViewModel(
     private val aiRepository: AiRepository,
     private val voiceRecorderManager: VoiceRecorder,
     private val ttsManager: SpeechSynthesizer,
-    private val authRepository: ClanAuthRepository = NoOpClanAuthRepository()
+    private val authRepository: ClanAuthRepository = NoOpClanAuthRepository(),
+    private val genealogyTextAnalyzer: GenealogyTextAnalyzer = GenealogyTextAnalyzer(
+        isFirebaseReady = aiRepository.isCloudGeminiConnected
+    ),
+    private val userPrefs: UserPreferencesStore = InMemoryUserPreferencesStore()
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         ChatUiState(
+            uiMode = userPrefs.getUiMode(),
+            hideDeceasedInContacts = userPrefs.getHideDeceasedInContacts(),
+            largeTextMode = userPrefs.getLargeTextMode(),
             isCloudGeminiConnected = aiRepository.isCloudGeminiConnected,
             messages = listOf(buildWelcomeMessage())
         )
@@ -537,7 +569,9 @@ class ChatViewModel(
         lunarDay: Int?,
         lunarMonth: Int?,
         relatedMemberId: String?,
-        relationType: RelationType?
+        relationType: RelationType?,
+        lineageSide: LineageSide = LineageSide.PATERNAL,
+        facebookUrl: String = ""
     ) {
         val cleanName = fullName.trim()
         if (cleanName.isBlank()) return
@@ -553,7 +587,9 @@ class ChatViewModel(
             } else {
                 null
             }
-            val cleanPhone = phone.trim()
+            val cleanPhone = PhoneContactsHelper.normalizeVietnamesePhone(phone)
+            val cleanFb = ClanIntentHelper.normalizeFacebookUrl(facebookUrl)
+            val cleanMsg = ClanIntentHelper.normalizeMessengerUrl("", cleanFb)
             val member = Member(
                 id = newId,
                 fullName = cleanName,
@@ -562,6 +598,9 @@ class ChatViewModel(
                 isDeceased = isDeceased,
                 phone = cleanPhone,
                 zaloLink = if (cleanPhone.isNotBlank()) "https://zalo.me/$cleanPhone" else "",
+                facebookUrl = cleanFb,
+                messengerUrl = cleanMsg,
+                lineageSide = lineageSide,
                 location = location.trim(),
                 occupation = occupation.trim(),
                 memorialInfo = memorial
@@ -577,7 +616,41 @@ class ChatViewModel(
                 )
                 clanRepository.upsertRelationship(rel)
             }
-            _uiState.update { it.copy(bannerErrorMessage = "Đã thêm $cleanName vào sơ đồ gia phả.") }
+            _uiState.update { it.copy(bannerErrorMessage = "Đã thêm $cleanName (${lineageSide.shortLabel}) vào sơ đồ gia phả.") }
+        }
+    }
+
+    fun updateMemberContactInfo(
+        memberId: String,
+        phone: String,
+        facebookUrl: String,
+        messengerUrl: String,
+        location: String,
+        lineageSide: LineageSide,
+        aliasesText: String
+    ) {
+        val current = _uiState.value.allMembers.firstOrNull { it.id == memberId } ?: return
+        viewModelScope.launch {
+            val cleanPhone = PhoneContactsHelper.normalizeVietnamesePhone(phone)
+            val cleanFb = ClanIntentHelper.normalizeFacebookUrl(facebookUrl)
+            val cleanMsg = ClanIntentHelper.normalizeMessengerUrl(messengerUrl, cleanFb)
+            val aliases = aliasesText.split(",")
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+            val updated = current.copy(
+                phone = cleanPhone,
+                zaloLink = if (cleanPhone.isNotBlank()) "https://zalo.me/$cleanPhone" else "",
+                facebookUrl = cleanFb,
+                messengerUrl = cleanMsg,
+                location = location.trim(),
+                lineageSide = lineageSide,
+                aliases = aliases
+            )
+            clanRepository.upsertMember(updated)
+            _uiState.update {
+                it.copy(bannerErrorMessage = "Đã cập nhật liên hệ (SĐT / Zalo / Facebook / Messenger) cho ${updated.fullName}.")
+            }
         }
     }
 
@@ -660,7 +733,9 @@ class ChatViewModel(
     }
 
     fun toggleLargeTextMode() {
-        _uiState.update { it.copy(largeTextMode = !it.largeTextMode) }
+        val next = !_uiState.value.largeTextMode
+        userPrefs.setLargeTextMode(next)
+        _uiState.update { it.copy(largeTextMode = next) }
     }
 
     fun toggleAdminOrElder() {
@@ -778,6 +853,323 @@ class ChatViewModel(
         isSampleAiOutput = false
     )
 
+    fun setUiMode(mode: AppUiMode) {
+        userPrefs.setUiMode(mode)
+        _uiState.update { it.copy(uiMode = mode) }
+    }
+
+    fun selectSeniorTab(tab: SeniorTab) {
+        _uiState.update { it.copy(selectedSeniorTab = tab) }
+    }
+
+    fun toggleHideDeceasedInContacts() {
+        val next = !_uiState.value.hideDeceasedInContacts
+        userPrefs.setHideDeceasedInContacts(next)
+        _uiState.update { it.copy(hideDeceasedInContacts = next) }
+    }
+
+    fun setLineageFilter(side: LineageSide?) {
+        _uiState.update { it.copy(selectedLineageFilter = side) }
+    }
+
+    fun setAiGenealogySheetVisible(visible: Boolean) {
+        _uiState.update { state ->
+            state.copy(
+                showAiGenealogySheet = visible,
+                aiGenealogyState = if (!visible) AiGenealogyUiState.Idle else state.aiGenealogyState
+            )
+        }
+    }
+
+    fun resetAiGenealogyState() {
+        _uiState.update { it.copy(aiGenealogyState = AiGenealogyUiState.Idle) }
+    }
+
+    fun analyzeGenealogyFreeText(rawText: String) {
+        if (rawText.trim().length < 4) {
+            _uiState.update {
+                it.copy(aiGenealogyState = AiGenealogyUiState.Error("Vui lòng nhập ít nhất 1 câu mô tả thông tin gia phả cần cập nhật."))
+            }
+            return
+        }
+        _uiState.update { it.copy(aiGenealogyState = AiGenealogyUiState.Analyzing) }
+        viewModelScope.launch {
+            val state = _uiState.value
+            val result = genealogyTextAnalyzer.analyzeText(
+                rawInput = rawText,
+                existingMembers = state.allMembers,
+                activeMember = state.activeMember
+            )
+            result.onSuccess { extracted ->
+                _uiState.update { it.copy(aiGenealogyState = AiGenealogyUiState.Ready(extracted)) }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        aiGenealogyState = AiGenealogyUiState.Error(
+                            err.localizedMessage ?: "Không thể phân tích văn bản lúc này."
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun toggleAiGenealogySuggestion(suggestionId: String) {
+        _uiState.update { state ->
+            val current = state.aiGenealogyState as? AiGenealogyUiState.Ready ?: return@update state
+            val updated = current.result.suggestions.map { item ->
+                if (item.id == suggestionId) item.copy(isSelected = !item.isSelected) else item
+            }
+            state.copy(aiGenealogyState = AiGenealogyUiState.Ready(current.result.copy(suggestions = updated)))
+        }
+    }
+
+    fun updateAiGenealogySuggestionSide(suggestionId: String, side: LineageSide) {
+        _uiState.update { state ->
+            val current = state.aiGenealogyState as? AiGenealogyUiState.Ready ?: return@update state
+            val updated = current.result.suggestions.map { item ->
+                if (item.id == suggestionId) item.copy(lineageSide = side) else item
+            }
+            state.copy(aiGenealogyState = AiGenealogyUiState.Ready(current.result.copy(suggestions = updated)))
+        }
+    }
+
+    fun updateAiGenealogySuggestion(updatedSuggestion: GenealogySuggestion) {
+        _uiState.update { state ->
+            val current = state.aiGenealogyState as? AiGenealogyUiState.Ready ?: return@update state
+            val updated = current.result.suggestions.map { item ->
+                if (item.id == updatedSuggestion.id) updatedSuggestion else item
+            }
+            state.copy(aiGenealogyState = AiGenealogyUiState.Ready(current.result.copy(suggestions = updated)))
+        }
+    }
+
+    fun commitSelectedAiGenealogySuggestions() {
+        val ready = _uiState.value.aiGenealogyState as? AiGenealogyUiState.Ready ?: return
+        val selected = ready.result.suggestions.filter { it.isSelected }
+        if (selected.isEmpty()) return
+
+        viewModelScope.launch {
+            val currentMembers = _uiState.value.allMembers.toMutableList()
+            val nameToId = mutableMapOf<String, String>()
+            currentMembers.forEach { m ->
+                nameToId[KinshipResolver.normalizeVietnamese(m.fullName)] = m.id
+            }
+
+            var savedCount = 0
+            // Pass 1: Tạo mới hoặc cập nhật hồ sơ thành viên
+            val resolvedIds = mutableMapOf<String, String>()
+            for (sug in selected) {
+                val existing = sug.matchedExistingMemberId?.let { id ->
+                    currentMembers.firstOrNull { it.id == id }
+                } ?: currentMembers.firstOrNull {
+                    KinshipResolver.normalizeVietnamese(it.fullName) == KinshipResolver.normalizeVietnamese(sug.fullName)
+                }
+
+                val targetId = existing?.id ?: "m_${UUID.randomUUID().toString().take(8)}"
+                resolvedIds[sug.id] = targetId
+                nameToId[KinshipResolver.normalizeVietnamese(sug.fullName)] = targetId
+
+                if (sug.actionType != GenealogyActionType.ADD_RELATIONSHIP || existing == null) {
+                    val mergedAliases = ((existing?.aliases.orEmpty()) + sug.aliases).distinct()
+                    val cleanPhone = sug.phone.ifBlank { existing?.phone.orEmpty() }
+                    val cleanZalo = if (cleanPhone.isNotBlank()) {
+                        existing?.zaloLink?.ifBlank { "https://zalo.me/$cleanPhone" } ?: "https://zalo.me/$cleanPhone"
+                    } else {
+                        existing?.zaloLink.orEmpty()
+                    }
+                    val cleanFb = sug.facebookUrl.ifBlank { existing?.facebookUrl.orEmpty() }
+                    val cleanMsg = sug.messengerUrl.ifBlank {
+                        existing?.messengerUrl?.ifBlank {
+                            ClanIntentHelper.normalizeMessengerUrl("", cleanFb)
+                        } ?: ClanIntentHelper.normalizeMessengerUrl("", cleanFb)
+                    }
+                    val memorial = if (sug.lunarDay != null && sug.lunarMonth != null) {
+                        MemorialInfo(
+                            lunarDay = sug.lunarDay.coerceIn(1, 30),
+                            lunarMonth = sug.lunarMonth.coerceIn(1, 12),
+                            isLeapMonth = sug.isLeapMonth,
+                            graveLat = existing?.memorialInfo?.graveLat,
+                            graveLng = existing?.memorialInfo?.graveLng,
+                            biography = sug.biography.ifBlank { existing?.memorialInfo?.biography.orEmpty() }
+                        )
+                    } else {
+                        existing?.memorialInfo
+                    }
+
+                    val member = Member(
+                        id = targetId,
+                        fullName = existing?.fullName ?: sug.fullName,
+                        aliases = mergedAliases,
+                        generation = (sug.generation ?: existing?.generation ?: 4).coerceIn(1, 12),
+                        isDeceased = sug.isDeceased || (existing?.isDeceased == true),
+                        avatarUrl = existing?.avatarUrl.orEmpty(),
+                        phone = cleanPhone,
+                        zaloLink = cleanZalo,
+                        facebookUrl = cleanFb,
+                        messengerUrl = cleanMsg,
+                        lineageSide = sug.lineageSide,
+                        location = sug.location.ifBlank { existing?.location.orEmpty() },
+                        occupation = sug.occupation.ifBlank { existing?.occupation.orEmpty() },
+                        mentorTags = existing?.mentorTags.orEmpty(),
+                        isMentorAvailable = existing?.isMentorAvailable ?: false,
+                        memorialInfo = memorial
+                    )
+                    clanRepository.upsertMember(member)
+                    currentMembers.removeAll { it.id == member.id }
+                    currentMembers.add(member)
+                    savedCount++
+                }
+            }
+
+            // Pass 2: Nối các mối quan hệ gia phả (kể cả giữa những người vừa mới tạo ở Pass 1)
+            for (sug in selected) {
+                val memberId = resolvedIds[sug.id] ?: continue
+                val relType = sug.relationToAnchor ?: continue
+                val anchorId = sug.matchedRelatedMemberId
+                    ?: nameToId[KinshipResolver.normalizeVietnamese(sug.relatedMemberName)]
+                    ?: KinshipResolver.findMatchingMembers(sug.relatedMemberName, currentMembers).firstOrNull()?.id
+                    ?: continue
+                if (anchorId == memberId) continue
+
+                val relationship = when (relType) {
+                    // sug.fullName là CON của anchor => anchor có CHILD là memberId (hoặc memberId có FATHER/MOTHER là anchor)
+                    RelationType.CHILD -> Relationship(
+                        id = "r_${UUID.randomUUID().toString().take(8)}",
+                        fromMemberId = anchorId,
+                        toMemberId = memberId,
+                        relationType = RelationType.CHILD
+                    )
+                    // sug.fullName là BỐ của anchor => anchor có FATHER là memberId
+                    RelationType.FATHER -> Relationship(
+                        id = "r_${UUID.randomUUID().toString().take(8)}",
+                        fromMemberId = anchorId,
+                        toMemberId = memberId,
+                        relationType = RelationType.FATHER
+                    )
+                    // sug.fullName là MẸ của anchor => anchor có MOTHER là memberId
+                    RelationType.MOTHER -> Relationship(
+                        id = "r_${UUID.randomUUID().toString().take(8)}",
+                        fromMemberId = anchorId,
+                        toMemberId = memberId,
+                        relationType = RelationType.MOTHER
+                    )
+                    RelationType.SPOUSE -> Relationship(
+                        id = "r_${UUID.randomUUID().toString().take(8)}",
+                        fromMemberId = anchorId,
+                        toMemberId = memberId,
+                        relationType = RelationType.SPOUSE
+                    )
+                }
+                clanRepository.upsertRelationship(relationship)
+            }
+
+            _uiState.update {
+                it.copy(
+                    showAiGenealogySheet = false,
+                    aiGenealogyState = AiGenealogyUiState.Idle,
+                    bannerErrorMessage = "Đã lưu $savedCount cập nhật từ AI vào sổ gia phả."
+                )
+            }
+        }
+    }
+
+    fun setPhoneContactLinkSheetVisible(visible: Boolean) {
+        _uiState.update { it.copy(showPhoneContactLinkSheet = visible) }
+    }
+
+    fun linkPhoneContactToFamilyTree(
+        fullName: String,
+        phone: String,
+        alias: String,
+        facebookUrl: String,
+        location: String,
+        lineageSide: LineageSide,
+        anchorMemberId: String?,
+        role: TreeLinkRole,
+        mergeIntoExistingId: String?
+    ) {
+        val cleanName = fullName.trim()
+        if (cleanName.isBlank()) return
+        viewModelScope.launch {
+            val state = _uiState.value
+            val cleanPhone = PhoneContactsHelper.normalizeVietnamesePhone(phone)
+            val cleanFb = ClanIntentHelper.normalizeFacebookUrl(facebookUrl)
+            val cleanMsg = ClanIntentHelper.normalizeMessengerUrl("", cleanFb)
+            val anchor = anchorMemberId?.let { id -> state.allMembers.firstOrNull { it.id == id } }
+            val (inferredGen, linkSpec) = PhoneContactsHelper.computeLinkSpec(anchor, role)
+
+            val existing = mergeIntoExistingId?.let { id -> state.allMembers.firstOrNull { it.id == id } }
+            val memberId = existing?.id ?: "m_${UUID.randomUUID().toString().take(8)}"
+
+            val aliases = buildList {
+                existing?.aliases?.let { addAll(it) }
+                if (alias.isNotBlank()) add(alias.trim())
+            }.distinct()
+
+            val member = Member(
+                id = memberId,
+                fullName = existing?.fullName ?: cleanName,
+                aliases = aliases,
+                generation = existing?.generation ?: inferredGen,
+                isDeceased = existing?.isDeceased ?: false,
+                avatarUrl = existing?.avatarUrl.orEmpty(),
+                phone = cleanPhone.ifBlank { existing?.phone.orEmpty() },
+                zaloLink = if (cleanPhone.isNotBlank()) "https://zalo.me/$cleanPhone" else existing?.zaloLink.orEmpty(),
+                facebookUrl = cleanFb.ifBlank { existing?.facebookUrl.orEmpty() },
+                messengerUrl = cleanMsg.ifBlank { existing?.messengerUrl.orEmpty() },
+                lineageSide = lineageSide,
+                location = location.trim().ifBlank { existing?.location.orEmpty() },
+                occupation = existing?.occupation.orEmpty(),
+                mentorTags = existing?.mentorTags.orEmpty(),
+                isMentorAvailable = existing?.isMentorAvailable ?: false,
+                memorialInfo = existing?.memorialInfo
+            )
+            clanRepository.upsertMember(member)
+
+            if (anchor != null && anchor.id != memberId) {
+                if (role == TreeLinkRole.SIBLING_OF) {
+                    // Nối cùng cha/mẹ với anchor nếu có
+                    val parentRels = state.relationships.filter {
+                        it.fromMemberId == anchor.id &&
+                            (it.relationType == RelationType.FATHER || it.relationType == RelationType.MOTHER)
+                    }
+                    parentRels.forEach { pRel ->
+                        clanRepository.upsertRelationship(
+                            Relationship(
+                                id = "r_${UUID.randomUUID().toString().take(8)}",
+                                fromMemberId = memberId,
+                                toMemberId = pRel.toMemberId,
+                                relationType = pRel.relationType
+                            )
+                        )
+                    }
+                } else if (linkSpec != null) {
+                    val (_, relType) = linkSpec
+                    clanRepository.upsertRelationship(
+                        Relationship(
+                            id = "r_${UUID.randomUUID().toString().take(8)}",
+                            fromMemberId = anchor.id,
+                            toMemberId = memberId,
+                            relationType = relType
+                        )
+                    )
+                }
+            }
+
+            _uiState.update {
+                it.copy(
+                    showPhoneContactLinkSheet = false,
+                    bannerErrorMessage = if (existing != null) {
+                        "Đã cập nhật liên hệ cho ${member.fullName} trên cây gia phả."
+                    } else {
+                        "Đã thêm ${member.fullName} (${lineageSide.shortLabel}) và nối vào cây gia phả."
+                    }
+                )
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         (clanRepository as? FirestoreSyncedClanRepository)?.stopCloudSync()
@@ -790,7 +1182,11 @@ class ChatViewModel(
         private val aiRepository: AiRepository,
         private val voiceRecorderManager: VoiceRecorder,
         private val ttsManager: SpeechSynthesizer,
-        private val authRepository: ClanAuthRepository = NoOpClanAuthRepository()
+        private val authRepository: ClanAuthRepository = NoOpClanAuthRepository(),
+        private val genealogyTextAnalyzer: GenealogyTextAnalyzer = GenealogyTextAnalyzer(
+            isFirebaseReady = aiRepository.isCloudGeminiConnected
+        ),
+        private val userPrefs: UserPreferencesStore = InMemoryUserPreferencesStore()
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -799,7 +1195,9 @@ class ChatViewModel(
                 aiRepository = aiRepository,
                 voiceRecorderManager = voiceRecorderManager,
                 ttsManager = ttsManager,
-                authRepository = authRepository
+                authRepository = authRepository,
+                genealogyTextAnalyzer = genealogyTextAnalyzer,
+                userPrefs = userPrefs
             ) as T
         }
     }

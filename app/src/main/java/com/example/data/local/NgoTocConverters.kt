@@ -77,4 +77,12 @@ class NgoTocConverters {
     @TypeConverter
     fun toKnowledgeCategory(raw: String): KnowledgeCategory =
         KnowledgeCategory.entries.firstOrNull { it.name == raw } ?: KnowledgeCategory.LICH_SU
+
+    @TypeConverter
+    fun fromLineageSide(value: com.example.domain.model.LineageSide): String = value.name
+
+    @TypeConverter
+    fun toLineageSide(raw: String?): com.example.domain.model.LineageSide =
+        com.example.domain.model.LineageSide.entries.firstOrNull { it.name == raw }
+            ?: com.example.domain.model.LineageSide.PATERNAL
 }

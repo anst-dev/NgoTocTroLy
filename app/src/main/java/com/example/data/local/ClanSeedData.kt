@@ -96,6 +96,9 @@ object ClanSeedData {
                 isDeceased = false,
                 phone = "0912345601",
                 zaloLink = "https://zalo.me/0912345601",
+                facebookUrl = "https://www.facebook.com/ngovanhung.vinh",
+                messengerUrl = "https://m.me/ngovanhung.vinh",
+                lineageSide = com.example.domain.model.LineageSide.PATERNAL,
                 location = "TP. Vinh, Nghệ An",
                 occupation = "Nguyên Trưởng phòng Nông nghiệp",
                 mentorTags = listOf("Nông nghiệp", "Gia phả chi họ", "Nghi lễ cổ truyền"),
@@ -109,6 +112,9 @@ object ClanSeedData {
                 isDeceased = false,
                 phone = "0912345603",
                 zaloLink = "https://zalo.me/0912345603",
+                facebookUrl = "https://www.facebook.com/ngovanan.xaydung",
+                messengerUrl = "https://m.me/ngovanan.xaydung",
+                lineageSide = com.example.domain.model.LineageSide.PATERNAL,
                 location = "Nghệ An",
                 occupation = "Kỹ sư xây dựng",
                 mentorTags = listOf("Xây dựng", "Thủ tục đất đai", "Sửa chữa nhà thờ họ"),
@@ -122,6 +128,9 @@ object ClanSeedData {
                 isDeceased = false,
                 phone = "0988112233",
                 zaloLink = "https://zalo.me/0988112233",
+                facebookUrl = "https://www.facebook.com/bs.ngothimai",
+                messengerUrl = "https://m.me/bs.ngothimai",
+                lineageSide = com.example.domain.model.LineageSide.PATERNAL,
                 location = "Cầu Giấy, Hà Nội",
                 occupation = "Bác sĩ Chuyên khoa II Nội tổng hợp",
                 mentorTags = listOf("Y tế", "Sức khỏe người cao tuổi", "Dinh dưỡng"),
@@ -135,6 +144,9 @@ object ClanSeedData {
                 isDeceased = false,
                 phone = "0904556677",
                 zaloLink = "https://zalo.me/0904556677",
+                facebookUrl = "https://www.facebook.com/ngoducminh.dev",
+                messengerUrl = "https://m.me/ngoducminh.dev",
+                lineageSide = com.example.domain.model.LineageSide.PATERNAL,
                 location = "Thanh Xuân, Hà Nội",
                 occupation = "Kỹ sư Phần mềm cao cấp",
                 mentorTags = listOf("Công nghệ thông tin", "Lập trình", "Học bổng du học"),
@@ -148,6 +160,9 @@ object ClanSeedData {
                 isDeceased = false,
                 phone = "0938778899",
                 zaloLink = "https://zalo.me/0938778899",
+                facebookUrl = "https://www.facebook.com/ngothuhuong.kt",
+                messengerUrl = "https://m.me/ngothuhuong.kt",
+                lineageSide = com.example.domain.model.LineageSide.PATERNAL,
                 location = "Quận 3, TP. Hồ Chí Minh",
                 occupation = "Kế toán trưởng doanh nghiệp",
                 mentorTags = listOf("Kế toán", "Thuế doanh nghiệp", "Tài chính cá nhân"),
@@ -161,6 +176,9 @@ object ClanSeedData {
                 isDeceased = false,
                 phone = "0977223344",
                 zaloLink = "https://zalo.me/0977223344",
+                facebookUrl = "https://www.facebook.com/ngothilan.hcm",
+                messengerUrl = "https://m.me/ngothilan.hcm",
+                lineageSide = com.example.domain.model.LineageSide.PATERNAL,
                 location = "TP. Hồ Chí Minh",
                 occupation = "Cử nhân Kế toán mới tốt nghiệp",
                 mentorTags = emptyList(),
@@ -174,10 +192,88 @@ object ClanSeedData {
                 isDeceased = false,
                 phone = "0966889900",
                 zaloLink = "https://zalo.me/0966889900",
+                facebookUrl = "https://www.facebook.com/ngoquangnam.dn",
+                messengerUrl = "https://m.me/ngoquangnam.dn",
+                lineageSide = com.example.domain.model.LineageSide.PATERNAL,
                 location = "Hải Châu, Đà Nẵng",
                 occupation = "Kỹ sư cầu đường",
                 mentorTags = listOf("Xây dựng", "Cầu đường"),
                 isMentorAvailable = true
+            ),
+            // Nhánh Bên Ngoại cá nhân hóa (Họ Trần bên mẹ)
+            Member(
+                id = "m_ong_ngoai",
+                fullName = "Trần Văn Minh",
+                aliases = listOf("Ông Ngoại", "Cụ Minh bên ngoại"),
+                generation = 2,
+                isDeceased = true,
+                lineageSide = com.example.domain.model.LineageSide.MATERNAL,
+                location = "Hưng Nguyên, Nghệ An",
+                occupation = "Thầy thuốc Đông y",
+                memorialInfo = MemorialInfo(
+                    lunarDay = ((nearLunar1.day + 11 - 1) % 28) + 1,
+                    lunarMonth = if (nearLunar1.day + 11 > 28) ((nearLunar1.month % 12) + 1) else nearLunar1.month,
+                    isLeapMonth = false,
+                    graveLat = 18.6512,
+                    graveLng = 105.6230,
+                    biography = "Ông ngoại cả đời bốc thuốc cứu người vùng Hưng Nguyên, luôn dặn con cháu giữ gìn tình thân hai bên nội ngoại."
+                )
+            ),
+            Member(
+                id = "m_ba_ngoai",
+                fullName = "Lê Thị Lan",
+                aliases = listOf("Bà Ngoại", "Bà Minh"),
+                generation = 2,
+                isDeceased = false,
+                phone = "0913224466",
+                zaloLink = "https://zalo.me/0913224466",
+                lineageSide = com.example.domain.model.LineageSide.MATERNAL,
+                location = "Hưng Nguyên, Nghệ An",
+                occupation = "Nghỉ hưu (Sống cùng Cậu Tư)"
+            ),
+            Member(
+                id = "m_me_thanh",
+                fullName = "Trần Thị Thanh",
+                aliases = listOf("Mẹ Thanh", "Bác gái Cả", "Bà Thanh"),
+                generation = 3,
+                isDeceased = false,
+                phone = "0912887766",
+                zaloLink = "https://zalo.me/0912887766",
+                facebookUrl = "https://www.facebook.com/tranthithanh.vinh",
+                messengerUrl = "https://m.me/tranthithanh.vinh",
+                lineageSide = com.example.domain.model.LineageSide.MATERNAL,
+                location = "TP. Vinh, Nghệ An",
+                occupation = "Giáo viên Văn nghỉ hưu"
+            ),
+            Member(
+                id = "m_cau_tu",
+                fullName = "Trần Văn Dũng",
+                aliases = listOf("Cậu Tư", "Cậu Dũng", "Ông Dũng ngoại"),
+                generation = 3,
+                isDeceased = false,
+                phone = "0983554422",
+                zaloLink = "https://zalo.me/0983554422",
+                facebookUrl = "https://www.facebook.com/tranvandung.nghean",
+                messengerUrl = "https://m.me/tranvandung.nghean",
+                lineageSide = com.example.domain.model.LineageSide.MATERNAL,
+                location = "Hưng Nguyên, Nghệ An",
+                occupation = "Chủ cơ sở mộc mỹ nghệ",
+                mentorTags = listOf("Kinh doanh", "Nội thất gỗ", "Tư vấn gia đình"),
+                isMentorAvailable = true
+            ),
+            Member(
+                id = "m_em_ho_ngoai",
+                fullName = "Trần Minh Thư",
+                aliases = listOf("Em Thư ngoại", "Bé Thư con Cậu Tư"),
+                generation = 4,
+                isDeceased = false,
+                phone = "0949113355",
+                zaloLink = "https://zalo.me/0949113355",
+                facebookUrl = "https://www.facebook.com/tranminhthu.design",
+                messengerUrl = "https://m.me/tranminhthu.design",
+                lineageSide = com.example.domain.model.LineageSide.MATERNAL,
+                location = "Quận 1, TP. Hồ Chí Minh",
+                occupation = "Thiết kế đồ họa"
             )
         )
     }
@@ -186,19 +282,28 @@ object ClanSeedData {
         // Đời 1 -> Đời 2
         Relationship("r1", "m_ong_noi", "m_cu_to", RelationType.FATHER),
         Relationship("r2", "m_ong_noi", "m_ba_noi", RelationType.SPOUSE),
-        // Đời 2 -> Đời 3
+        // Đời 2 -> Đời 3 (Bên Nội)
         Relationship("r3", "m_bac_ca", "m_ong_noi", RelationType.FATHER),
         Relationship("r4", "m_bac_ca", "m_ba_noi", RelationType.MOTHER),
         Relationship("r5", "m_chu_ba", "m_ong_noi", RelationType.FATHER),
         Relationship("r6", "m_chu_ba", "m_ba_noi", RelationType.MOTHER),
         Relationship("r7", "m_co_ut", "m_ong_noi", RelationType.FATHER),
         Relationship("r8", "m_co_ut", "m_ba_noi", RelationType.MOTHER),
-        // Đời 3 -> Đời 4
+        // Đời 3 -> Đời 4 (Bên Nội)
         Relationship("r9", "m_anh_minh", "m_bac_ca", RelationType.FATHER),
         Relationship("r10", "m_chi_huong", "m_chu_ba", RelationType.FATHER),
-        // Đời 4 -> Đời 5
+        // Đời 4 -> Đời 5 (Bên Nội)
         Relationship("r11", "m_chau_lan", "m_chi_huong", RelationType.MOTHER),
-        Relationship("r12", "m_chau_nam", "m_anh_minh", RelationType.FATHER)
+        Relationship("r12", "m_chau_nam", "m_anh_minh", RelationType.FATHER),
+        // Nhánh Bên Ngoại (Mẹ Trần Thị Thanh nối Bác Cả Ngô Văn Hùng & Anh Minh)
+        Relationship("r13", "m_bac_ca", "m_me_thanh", RelationType.SPOUSE),
+        Relationship("r14", "m_anh_minh", "m_me_thanh", RelationType.MOTHER),
+        Relationship("r15", "m_ong_ngoai", "m_ba_ngoai", RelationType.SPOUSE),
+        Relationship("r16", "m_me_thanh", "m_ong_ngoai", RelationType.FATHER),
+        Relationship("r17", "m_me_thanh", "m_ba_ngoai", RelationType.MOTHER),
+        Relationship("r18", "m_cau_tu", "m_ong_ngoai", RelationType.FATHER),
+        Relationship("r19", "m_cau_tu", "m_ba_ngoai", RelationType.MOTHER),
+        Relationship("r20", "m_em_ho_ngoai", "m_cau_tu", RelationType.FATHER)
     )
 
     fun initialTetSchedules(): List<TetSchedule> = listOf(

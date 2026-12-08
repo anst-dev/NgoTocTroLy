@@ -133,14 +133,22 @@ object KinshipResolver {
         val requesterParents = findParentIds(requester.id, relationships)
         val targetParents = findParentIds(target.id, relationships)
 
-        // Kiểm tra Ông / Bà nội (cha mẹ của cha mẹ)
+        // Kiểm tra Ông / Bà nội hoặc Ông / Bà ngoại (cha mẹ của cha mẹ)
         val grandparents = requesterParents.flatMap { findParentIds(it, relationships) }.toSet()
         if (target.id in grandparents) {
             val aliasHint = target.aliases.firstOrNull()?.let { " ($it)" } ?: ""
+            val isMaternal = target.lineageSide == com.example.domain.model.LineageSide.MATERNAL ||
+                relationships.any {
+                    it.fromMemberId == requester.id &&
+                        it.relationType == RelationType.MOTHER &&
+                        target.id in findParentIds(it.toMemberId, relationships)
+                }
+            val gpLabel = if (isMaternal) "Ông / Bà ngoại" else "Ông / Bà nội"
+            val sideDesc = if (isMaternal) "bên Ngoại" else "bên Nội"
             return MemberWithRelation(
                 member = target,
-                suggestedAddressing = "Gọi bằng Ông / Bà nội$aliasHint",
-                relationSummary = "Bậc ông bà trực hệ (Đời ${target.generation}) của ${requester.fullName}."
+                suggestedAddressing = "Gọi bằng $gpLabel$aliasHint",
+                relationSummary = "Bậc ông bà trực hệ $sideDesc (Đời ${target.generation}) của ${requester.fullName}."
             )
         }
 
@@ -155,7 +163,7 @@ object KinshipResolver {
             )
         }
 
-        // Kiểm tra Cháu nội (target là con của con requester)
+        // Kiểm tra Cháu nội / Cháu ngoại (target là con của con requester)
         val requesterChildren = findChildIds(requester.id, relationships)
         val grandchildren = requesterChildren.flatMap { findChildIds(it, relationships) }.toSet()
         if (target.id in grandchildren) {
@@ -177,33 +185,38 @@ object KinshipResolver {
             )
         }
 
-        // Fallback theo chênh lệch thế hệ (generation diff) + gợi ý alias trong chi họ
+        // Fallback theo chênh lệch thế hệ (generation diff) + gợi ý alias & bên Nội/Ngoại
         val genDiff = requester.generation - target.generation
         val primaryAlias = target.aliases.firstOrNull()
+        val isMaternalSide = target.lineageSide == com.example.domain.model.LineageSide.MATERNAL
+        val sideSuffix = if (isMaternalSide) " (Bên Ngoại)" else ""
         val (addressing, summary) = when {
             genDiff >= 3 -> (
                 "Kính gọi Cụ / Kỵ" + (primaryAlias?.let { " ($it)" } ?: "") to
-                    "Bậc tiền bối đời ${target.generation}, trên ${requester.fullName} $genDiff đời."
+                    "Bậc tiền bối đời ${target.generation}$sideSuffix, trên ${requester.fullName} $genDiff đời."
                 )
             genDiff == 2 -> (
-                "Gọi bằng Ông / Bà" + (primaryAlias?.let { " ($it)" } ?: "") to
-                    "Bậc ông bà trong chi họ (Đời ${target.generation}), trên 2 đời."
+                (if (isMaternalSide) "Gọi bằng Ông / Bà ngoại" else "Gọi bằng Ông / Bà") + (primaryAlias?.let { " ($it)" } ?: "") to
+                    "Bậc ông bà trong gia đình$sideSuffix (Đời ${target.generation}), trên 2 đời."
                 )
             genDiff == 1 -> (
-                (primaryAlias?.let { "Gọi bằng $it" } ?: "Gọi bằng Bác / Chú / Cô") to
-                    "Bậc chú bác cô trong chi họ (Đời ${target.generation}), trên 1 đời."
+                (primaryAlias?.let { "Gọi bằng $it" }
+                    ?: if (isMaternalSide) "Gọi bằng Cậu / Dì" else "Gọi bằng Bác / Chú / Cô") to
+                    (if (isMaternalSide) "Bậc cậu dì bên Ngoại (Đời ${target.generation}), trên 1 đời."
+                    else "Bậc chú bác cô trong chi họ (Đời ${target.generation}), trên 1 đời.")
                 )
             genDiff == 0 -> (
-                (primaryAlias?.let { "Xưng hô Anh/Chị/Em ($it)" } ?: "Anh / Chị / Em họ cùng đời") to
-                    "Cùng thế hệ Đời ${target.generation} trong chi họ Ngô."
+                (primaryAlias?.let { "Xưng hô Anh/Chị/Em ($it)" }
+                    ?: if (isMaternalSide) "Anh / Chị / Em họ bên Ngoại" else "Anh / Chị / Em họ cùng đời") to
+                    "Cùng thế hệ Đời ${target.generation}$sideSuffix."
                 )
             genDiff == -1 -> (
                 "Gọi bằng Cháu" + (primaryAlias?.let { " ($it)" } ?: "") to
-                    "Thế hệ con cháu (Đời ${target.generation}), dưới ${requester.fullName} 1 đời."
+                    "Thế hệ con cháu (Đời ${target.generation})$sideSuffix, dưới ${requester.fullName} 1 đời."
                 )
             else -> (
                 "Gọi bằng Cháu / Chắt" to
-                    "Thế hệ hậu duệ (Đời ${target.generation}), dưới ${requester.fullName} ${-genDiff} đời."
+                    "Thế hệ hậu duệ (Đời ${target.generation})$sideSuffix, dưới ${requester.fullName} ${-genDiff} đời."
                 )
         }
 

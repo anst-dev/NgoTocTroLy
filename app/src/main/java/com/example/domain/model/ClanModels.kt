@@ -17,6 +17,23 @@ data class MemorialInfo(
     @Json(name = "biography") val biography: String = ""
 )
 
+/**
+ * Phân nhánh cá nhân hóa: Bên Nội, Bên Ngoại, Dâu rể / Thông gia
+ */
+enum class LineageSide(val displayLabel: String, val shortLabel: String) {
+    PATERNAL("Bên Nội", "Nội"),
+    MATERNAL("Bên Ngoại", "Ngoại"),
+    IN_LAW("Dâu rể / Thông gia", "Thông gia")
+}
+
+/**
+ * Hai phiên bản giao diện: Người Cao Tuổi (mặc định, 1 cột, chữ to) và Đầy đủ.
+ */
+enum class AppUiMode(val displayLabel: String) {
+    SENIOR("Phiên bản Người Cao Tuổi"),
+    STANDARD("Phiên bản Đầy đủ")
+}
+
 @JsonClass(generateAdapter = true)
 data class Member(
     @Json(name = "id") val id: String,
@@ -27,6 +44,9 @@ data class Member(
     @Json(name = "avatar_url") val avatarUrl: String = "",
     @Json(name = "phone") val phone: String = "",
     @Json(name = "zalo_link") val zaloLink: String = "",
+    @Json(name = "facebook_url") val facebookUrl: String = "",
+    @Json(name = "messenger_url") val messengerUrl: String = "",
+    @Json(name = "lineage_side") val lineageSide: LineageSide = LineageSide.PATERNAL,
     @Json(name = "location") val location: String = "",
     @Json(name = "occupation") val occupation: String = "",
     @Json(name = "mentor_tags") val mentorTags: List<String> = emptyList(),

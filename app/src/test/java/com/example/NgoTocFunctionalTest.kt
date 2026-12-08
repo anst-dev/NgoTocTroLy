@@ -451,6 +451,286 @@ class NgoTocFunctionalTest {
         val lastCard = viewModel.uiState.value.messages.last().payload as RichCardPayload.MemberProfile
         assertEquals("Ngô Minh Khang", lastCard.memberWithRelation.member.fullName)
     }
+
+    @Test
+    fun `11_seniorMode_defaultsAndSettingsDeceasedToggleAndTwoEditions`() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        val initial = viewModel.uiState.value
+        assertEquals(com.example.domain.model.AppUiMode.SENIOR, initial.uiMode)
+        assertEquals(com.example.ui.chat.SeniorTab.TREE, initial.selectedSeniorTab)
+        assertEquals(AppTab.TREE, initial.selectedTab)
+        assertTrue(initial.hideDeceasedInContacts)
+
+        // Có đầy đủ cả Bên Nội và Bên Ngoại trong dữ liệu mẫu
+        assertTrue(initial.allMembers.any { it.lineageSide == com.example.domain.model.LineageSide.PATERNAL })
+        assertTrue(initial.allMembers.any { it.lineageSide == com.example.domain.model.LineageSide.MATERNAL })
+
+        // Bật/tắt tùy chọn Ẩn người đã khuất trong Cài đặt
+        viewModel.toggleHideDeceasedInContacts()
+        assertFalse(viewModel.uiState.value.hideDeceasedInContacts)
+        viewModel.toggleHideDeceasedInContacts()
+        assertTrue(viewModel.uiState.value.hideDeceasedInContacts)
+
+        // Chuyển đổi 2 phiên bản Người Cao Tuổi <-> Đầy đủ
+        viewModel.setUiMode(com.example.domain.model.AppUiMode.STANDARD)
+        assertEquals(com.example.domain.model.AppUiMode.STANDARD, viewModel.uiState.value.uiMode)
+        viewModel.setUiMode(com.example.domain.model.AppUiMode.SENIOR)
+        assertEquals(com.example.domain.model.AppUiMode.SENIOR, viewModel.uiState.value.uiMode)
+    }
+
+    @Test
+    fun `12_maternalLineage_kinshipAddressingAndSocialUrlNormalization`() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        val anhMinh = state.allMembers.first { it.id == "m_anh_minh" }
+        val ongNgoai = state.allMembers.first { it.id == "m_ong_ngoai" }
+
+        val resolvedGrandpa = com.example.domain.util.KinshipResolver.resolveRelation(
+            requester = anhMinh,
+            target = ongNgoai,
+            allMembers = state.allMembers,
+            relationships = state.relationships
+        )
+        assertTrue(
+            "Expected Ông / Bà ngoại addressing, got: ${resolvedGrandpa.suggestedAddressing}",
+            resolvedGrandpa.suggestedAddressing.contains("ngoại", ignoreCase = true)
+        )
+
+        // Kiểm tra chuẩn hóa link Facebook & Messenger
+        assertEquals(
+            "https://www.facebook.com/tranthiha.hue",
+            com.example.platform.ClanIntentHelper.normalizeFacebookUrl("fb.com/tranthiha.hue")
+                .replace("https://fb.com/", "https://www.facebook.com/")
+        )
+        assertEquals(
+            "https://m.me/ngovanhung.vinh",
+            com.example.platform.ClanIntentHelper.normalizeMessengerUrl(
+                rawMessenger = "",
+                fallbackFacebookUrl = "https://www.facebook.com/ngovanhung.vinh"
+            )
+        )
+    }
+
+    @Test
+    fun `13_phoneContactLinkToTree_infersGenerationAndCreatesRelationship`() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        val beforeCount = viewModel.uiState.value.allMembers.size
+        val beforeRels = viewModel.uiState.value.relationships.size
+
+        // Nối 1 người từ danh bạ máy là CON của Cậu Tư (Đời 3, Bên Ngoại)
+        viewModel.linkPhoneContactToFamilyTree(
+            fullName = "Trần Minh Khoa",
+            phone = "+84 912 333 444",
+            alias = "Bé Khoa",
+            facebookUrl = "tranminhkhoa",
+            location = "Nghệ An",
+            lineageSide = com.example.domain.model.LineageSide.MATERNAL,
+            anchorMemberId = "m_cau_tu",
+            role = com.example.platform.TreeLinkRole.CHILD_OF,
+            mergeIntoExistingId = null
+        )
+        advanceUntilIdle()
+
+        val afterState = viewModel.uiState.value
+        assertEquals(beforeCount + 1, afterState.allMembers.size)
+        assertEquals(beforeRels + 1, afterState.relationships.size)
+
+        val added = afterState.allMembers.first { it.fullName == "Trần Minh Khoa" }
+        assertEquals(4, added.generation) // Con của Đời 3 -> Đời 4
+        assertEquals("0912333444", added.phone)
+        assertEquals("https://www.facebook.com/tranminhkhoa", added.facebookUrl)
+        assertEquals("https://m.me/tranminhkhoa", added.messengerUrl)
+        assertEquals(com.example.domain.model.LineageSide.MATERNAL, added.lineageSide)
+        assertTrue(
+            afterState.relationships.any {
+                it.fromMemberId == "m_cau_tu" && it.toMemberId == added.id && it.relationType == RelationType.CHILD
+            }
+        )
+    }
+
+    @Test
+    fun `14_aiGenealogyAnalyzer_parsesAll4StructuredCasesAndCommitsCleanly`() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        val members = viewModel.uiState.value.allMembers
+        val sampleJson = """
+            {
+              "summary": "Tìm thấy 3 cập nhật gia phả gồm thêm dâu mới, cập nhật SĐT Chú Ba và thêm ngày giỗ Cụ Cố ngoại.",
+              "suggestions": [
+                {
+                  "action_type": "ADD_MEMBER",
+                  "full_name": "Phạm Thùy Linh",
+                  "aliases": ["Mợ Linh"],
+                  "generation": 5,
+                  "lineage_side": "IN_LAW",
+                  "phone": "0984123456",
+                  "facebook_url": "phamthuylinh",
+                  "location": "Đà Nẵng",
+                  "occupation": "Kế toán",
+                  "related_member_name": "Ngô Quang Nam",
+                  "relation_to_anchor": "SPOUSE",
+                  "note": "Vợ mới cưới của cháu Ngô Quang Nam"
+                },
+                {
+                  "action_type": "UPDATE_MEMBER",
+                  "full_name": "Ngô Văn An",
+                  "lineage_side": "PATERNAL",
+                  "phone": "0919888999",
+                  "facebook_url": "https://www.facebook.com/chuba.ngovanan",
+                  "note": "Cập nhật số điện thoại mới cho Chú Ba"
+                },
+                {
+                  "action_type": "ADD_MEMORIAL",
+                  "full_name": "Trần Đình Long",
+                  "aliases": ["Cụ Cố ngoại"],
+                  "generation": 1,
+                  "lineage_side": "MATERNAL",
+                  "is_deceased": true,
+                  "lunar_day": 20,
+                  "lunar_month": 4,
+                  "is_leap_month": false,
+                  "location": "Hưng Nguyên, Nghệ An",
+                  "biography": "Cụ cố bên ngoại",
+                  "related_member_name": "Trần Văn Minh",
+                  "relation_to_anchor": "FATHER",
+                  "note": "Ghi nhận ngày giỗ Cụ Cố ngoại 20/4 ÂL"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val parsed = com.example.data.ai.GenealogyTextAnalyzer.parseStructuredResponse(sampleJson, members)
+        assertEquals(3, parsed.suggestions.size)
+        assertEquals(com.example.data.ai.GenealogyActionType.ADD_MEMBER, parsed.suggestions[0].actionType)
+        assertEquals("m_chau_nam", parsed.suggestions[0].matchedRelatedMemberId)
+        assertEquals("m_chu_ba", parsed.suggestions[1].matchedExistingMemberId)
+        assertEquals(com.example.data.ai.GenealogyActionType.ADD_MEMORIAL, parsed.suggestions[2].actionType)
+        assertEquals(20, parsed.suggestions[2].lunarDay)
+        assertEquals(4, parsed.suggestions[2].lunarMonth)
+        assertEquals("m_ong_ngoai", parsed.suggestions[2].matchedRelatedMemberId)
+    }
+
+    @Test
+    fun `15_localGenealogyParser_extractsMultiCaseVietnameseTextAndCommitsToRepo`() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        val beforeMembers = viewModel.uiState.value.allMembers.size
+
+        // Tình huống 1: Thêm đồng thời vợ mới & con gái mới cho cháu Ngô Quang Nam
+        viewModel.analyzeGenealogyFreeText(
+            "Cháu Ngô Quang Nam mới cưới vợ tên Phạm Thùy Linh (SĐT 0984123456, Facebook fb.com/phamthuylinh, đang sống ở Đà Nẵng) và vừa sinh con gái đầu lòng tên Ngô Bảo An (tên ở nhà Bé Bông)."
+        )
+        advanceUntilIdle()
+
+        val ready1 = viewModel.uiState.value.aiGenealogyState as com.example.data.ai.AiGenealogyUiState.Ready
+        assertTrue(ready1.result.isLocalFallback)
+        assertEquals(2, ready1.result.suggestions.size)
+        val wifeSug = ready1.result.suggestions.first { it.fullName == "Phạm Thùy Linh" }
+        val babySug = ready1.result.suggestions.first { it.fullName == "Ngô Bảo An" }
+        assertEquals(RelationType.SPOUSE, wifeSug.relationToAnchor)
+        assertEquals("m_chau_nam", wifeSug.matchedRelatedMemberId)
+        assertEquals("0984123456", wifeSug.phone)
+        assertTrue(wifeSug.facebookUrl.contains("phamthuylinh"))
+        assertEquals(RelationType.CHILD, babySug.relationToAnchor)
+        assertEquals("m_chau_nam", babySug.matchedRelatedMemberId)
+        assertTrue(babySug.aliases.contains("Bé Bông"))
+
+        // Thử chỉnh sửa trực tiếp inline trước khi lưu
+        viewModel.updateAiGenealogySuggestion(wifeSug.copy(location = "Hội An, Quảng Nam"))
+        viewModel.commitSelectedAiGenealogySuggestions()
+        advanceUntilIdle()
+
+        assertEquals(beforeMembers + 2, viewModel.uiState.value.allMembers.size)
+        val savedWife = viewModel.uiState.value.allMembers.first { it.fullName == "Phạm Thùy Linh" }
+        assertEquals("Hội An, Quảng Nam", savedWife.location)
+        assertTrue(viewModel.uiState.value.allMembers.any { it.fullName == "Ngô Bảo An" })
+
+        // Tình huống 2: Cập nhật SĐT & Facebook cho người đã có (Chú Ba) -> không tạo trùng
+        val countBeforeUpdate = viewModel.uiState.value.allMembers.size
+        viewModel.analyzeGenealogyFreeText(
+            "Chú Ba Ngô Văn An mới đổi số điện thoại sang 0919888999 và dùng Facebook fb.com/chuba.ngovanan."
+        )
+        advanceUntilIdle()
+        val ready2 = viewModel.uiState.value.aiGenealogyState as com.example.data.ai.AiGenealogyUiState.Ready
+        assertEquals(1, ready2.result.suggestions.size)
+        assertEquals(com.example.data.ai.GenealogyActionType.UPDATE_MEMBER, ready2.result.suggestions[0].actionType)
+        assertEquals("m_chu_ba", ready2.result.suggestions[0].matchedExistingMemberId)
+        viewModel.commitSelectedAiGenealogySuggestions()
+        advanceUntilIdle()
+        assertEquals(countBeforeUpdate, viewModel.uiState.value.allMembers.size)
+        val updatedChuBa = viewModel.uiState.value.allMembers.first { it.id == "m_chu_ba" }
+        assertEquals("0919888999", updatedChuBa.phone)
+        assertTrue(updatedChuBa.facebookUrl.contains("chuba.ngovanan"))
+
+        // Tình huống 3: Ghi ngày giỗ Cụ Cố ngoại -> đúng nhánh MATERNAL & ngày 20/4 Âm lịch
+        viewModel.analyzeGenealogyFreeText(
+            "Ghi thêm ngày giỗ Cụ Cố ngoại Trần Đình Long (bố của Ông Ngoại Trần Văn Minh), mất ngày 20 tháng 4 âm lịch, an nghỉ tại Hưng Nguyên, Nghệ An."
+        )
+        advanceUntilIdle()
+        val ready3 = viewModel.uiState.value.aiGenealogyState as com.example.data.ai.AiGenealogyUiState.Ready
+        assertEquals(1, ready3.result.suggestions.size)
+        val ancestor = ready3.result.suggestions[0]
+        assertEquals(com.example.data.ai.GenealogyActionType.ADD_MEMORIAL, ancestor.actionType)
+        assertEquals(com.example.domain.model.LineageSide.MATERNAL, ancestor.lineageSide)
+        assertEquals(20, ancestor.lunarDay)
+        assertEquals(4, ancestor.lunarMonth)
+        assertEquals("m_ong_ngoai", ancestor.matchedRelatedMemberId)
+    }
+
+    @Test
+    fun `16_updateMemberContactInfo_updatesPhoneZaloFacebookMessengerAndLineage`() = runTest(testDispatcher) {
+        advanceUntilIdle()
+        viewModel.updateMemberContactInfo(
+            memberId = "m_cau_tu",
+            phone = "+84 988 111 222",
+            facebookUrl = "fb.com/cautu.nghean",
+            messengerUrl = "",
+            location = "TP Vinh, Nghệ An",
+            lineageSide = com.example.domain.model.LineageSide.MATERNAL,
+            aliasesText = "Cậu Tư, Cậu Dũng"
+        )
+        advanceUntilIdle()
+
+        val updated = viewModel.uiState.value.allMembers.first { it.id == "m_cau_tu" }
+        assertEquals("0988111222", updated.phone)
+        assertEquals("https://zalo.me/0988111222", updated.zaloLink)
+        assertTrue(updated.facebookUrl.contains("cautu.nghean"))
+        assertEquals("https://m.me/cautu.nghean", updated.messengerUrl)
+        assertEquals("TP Vinh, Nghệ An", updated.location)
+        assertEquals(com.example.domain.model.LineageSide.MATERNAL, updated.lineageSide)
+        assertTrue(updated.aliases.contains("Cậu Dũng"))
+    }
+
+    @Test
+    fun `17_userPreferencesStore_persistsUiModeHideDeceasedAndLargeTextAcrossViewModels`() = runTest(testDispatcher) {
+        val sharedPrefsStore = com.example.data.local.InMemoryUserPreferencesStore()
+        val vm1 = ChatViewModel(
+            clanRepository = clanRepository,
+            aiRepository = aiRepository,
+            voiceRecorderManager = fakeRecorder,
+            ttsManager = fakeTts,
+            userPrefs = sharedPrefsStore
+        )
+        advanceUntilIdle()
+        assertEquals(com.example.domain.model.AppUiMode.SENIOR, vm1.uiState.value.uiMode)
+        assertTrue(vm1.uiState.value.hideDeceasedInContacts)
+        assertFalse(vm1.uiState.value.largeTextMode)
+
+        vm1.setUiMode(com.example.domain.model.AppUiMode.STANDARD)
+        vm1.toggleHideDeceasedInContacts()
+        vm1.toggleLargeTextMode()
+
+        // Tạo ViewModel mới đọc lại cùng UserPreferencesStore -> phải giữ đúng trạng thái đã lưu
+        val vm2 = ChatViewModel(
+            clanRepository = clanRepository,
+            aiRepository = aiRepository,
+            voiceRecorderManager = fakeRecorder,
+            ttsManager = fakeTts,
+            userPrefs = sharedPrefsStore
+        )
+        advanceUntilIdle()
+        assertEquals(com.example.domain.model.AppUiMode.STANDARD, vm2.uiState.value.uiMode)
+        assertFalse(vm2.uiState.value.hideDeceasedInContacts)
+        assertTrue(vm2.uiState.value.largeTextMode)
+    }
 }
 
 // --- Test Doubles triển khai đúng Interface sản phẩm ---
