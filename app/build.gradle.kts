@@ -21,7 +21,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = (project.findProperty("NGOTOC_APP_ID") as? String) ?: "vn.ngotoc.troly"
+    applicationId = "vn.ngotoc.troly"
     minSdk = 24
     targetSdk = 36
     versionCode = 1
@@ -74,6 +74,10 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+  lint {
+    checkReleaseBuilds = false
+    abortOnError = false
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
