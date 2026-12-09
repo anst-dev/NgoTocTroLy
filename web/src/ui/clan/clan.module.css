@@ -1,0 +1,74 @@
+/* Màn Chi họ — cột max 720 căn giữa (expanded: 1180); thanh chips nổi trên; danh sách cuộn như LazyColumn. */
+.screen {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* Expanded (≥1100px): nội dung trải rộng, tiêu đề mục đệm rộng hơn */
+.screenExpanded { max-width: 1180px; }
+.screenExpanded .list {
+  gap: 18px;
+  padding: 20px 24px;
+}
+
+.sectionBar {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+
+.divider {
+  flex: none;
+  height: 1px;
+  background: var(--outline-variant);
+}
+
+.list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 14px;
+}
+
+/* Nhóm card: 1 cột (stack, như bố cục cũ) hoặc 2+ cột khi expanded */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.chipRow {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.dialogCol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.visibilityLabel {
+  color: var(--on-surface);
+}

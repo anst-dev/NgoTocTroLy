@@ -1,0 +1,14 @@
+/* Ảnh đại diện tròn — người đã khuất dùng biểu tượng Từ đường thương hiệu. */
+.avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  overflow: hidden;
+  border-radius: 50%;
+  color: var(--primary);
+}
+.deceased { background: var(--secondary-container); }
+.alive { background: var(--primary-container); }
+.img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

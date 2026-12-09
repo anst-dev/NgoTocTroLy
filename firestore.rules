@@ -38,6 +38,7 @@ rules_version = '2';
 //      - avatar_url: string (required, '' or valid http(s) URL, <= 500 chars)
 //      - phone: string (required, 0..30 chars)
 //      - zalo_link: string (required, '' or valid http(s) URL, <= 300 chars)
+//      - facebook_link: string (OPTIONAL — có thể vắng; nếu có thì '' hoặc URL http(s) hợp lệ, <= 300 chars)
 //      - location: string (required, 0..200 chars)
 //      - occupation: string (required, 0..150 chars)
 //      - mentor_tags: list (required, <= 20 items)
@@ -182,6 +183,7 @@ service cloud.firestore {
     }
 
     function isValidMember(data, memberId) {
+      // facebook_link TUỲ CHỌN: app Android bản cũ chưa ghi trường này — bắt buộc thì bản cũ bị từ chối khi ghi thành viên
       let requiredFields = [
         'id', 'full_name', 'aliases', 'generation', 'is_deceased',
         'avatar_url', 'phone', 'zalo_link', 'location', 'occupation',
@@ -189,7 +191,7 @@ service cloud.firestore {
       ];
       let allowedFields = [
         'id', 'full_name', 'aliases', 'generation', 'is_deceased',
-        'avatar_url', 'phone', 'zalo_link', 'facebook_url', 'messenger_url',
+        'avatar_url', 'phone', 'zalo_link', 'facebook_link', 'facebook_url', 'messenger_url',
         'lineage_side', 'location', 'occupation',
         'mentor_tags', 'is_mentor_available', 'memorial_info'
       ];
@@ -202,10 +204,12 @@ service cloud.firestore {
         data.generation is int && data.generation >= 1 && data.generation <= 15 &&
         data.is_deceased is bool &&
         isValidString(data.avatar_url, 0, 500) &&
-        (data.avatar_url == '' || isValidUrl(data.avatar_url)) &&
+        (data.avatar_url == '' || isValidUrl(data.avatar_url) || (data.avatar_url is string && data.avatar_url.matches('^data:image/(jpeg|png|webp);base64,') && data.avatar_url.size() <= 500000)) &&
         isValidString(data.phone, 0, 30) &&
         isValidString(data.zalo_link, 0, 300) &&
         (data.zalo_link == '' || isValidUrl(data.zalo_link)) &&
+        (!data.keys().hasAny(['facebook_link']) ||
+          (isValidString(data.facebook_link, 0, 300) && (data.facebook_link == '' || isValidUrl(data.facebook_link)))) &&
         (!('facebook_url' in data) || (isValidString(data.facebook_url, 0, 300) && (data.facebook_url == '' || isValidUrl(data.facebook_url)))) &&
         (!('messenger_url' in data) || (isValidString(data.messenger_url, 0, 300) && (data.messenger_url == '' || isValidUrl(data.messenger_url)))) &&
         (!('lineage_side' in data) || data.lineage_side in ['PATERNAL', 'MATERNAL', 'IN_LAW']) &&
@@ -350,6 +354,17 @@ service cloud.firestore {
         areImmutableFieldsUnchanged(['id', 'author_uid', 'created_by', 'created_at']) &&
         (isAdminElder() || resource.data.author_uid == request.auth.uid);
 
+      allow delete: if isAdminElder();
+    }
+
+    // 7. Clan Contributions (pending drafts submitted by relatives; elders review/approve remotely)
+    match /contributions/{cid} {
+      allow read: if isAuthenticated() && (isAdminElder() || resource.data.author_uid == request.auth.uid);
+      allow create: if isAuthenticated() && isValidString(request.resource.data.id,1,128) && request.resource.data.id == cid &&
+        request.resource.data.author_uid == request.auth.uid && request.resource.data.status == 'PENDING' &&
+        request.resource.data.draft is map && isValidString(request.resource.data.draft.full_name, 2, 120);
+      allow update: if isAuthenticated() && isAdminElder() && isValidString(resource.data.status,4,10) &&
+        resource.data.status in ['PENDING','APPROVED','REJECTED'];
       allow delete: if isAdminElder();
     }
 

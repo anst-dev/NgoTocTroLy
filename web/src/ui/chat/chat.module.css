@@ -1,0 +1,104 @@
+/* ChatPaneContent — port của ChatScreen.kt: nền gradient dọc, cột tin nhắn max 680, banner AI mẫu, bong bóng, typing. */
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: linear-gradient(
+    180deg,
+    var(--background),
+    color-mix(in srgb, var(--surface-variant) 35%, var(--background)),
+    var(--background)
+  );
+}
+.center { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; }
+.col { width: 100%; max-width: 680px; min-height: 0; display: flex; flex-direction: column; }
+
+/* 3 cấp cửa sổ Material 3 — cột nội dung: 680 (compact) · 720 (medium) · 880 (expanded, bong bóng đệm rộng) */
+.sizeCompact {}
+.sizeMedium .col { max-width: 720px; }
+.sizeExpanded .col { max-width: 880px; }
+.sizeExpanded .bubbleAssistant { padding: 18px; }
+.sizeExpanded .bubbleUser { max-width: 420px; }
+.list {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 14px;
+}
+
+/* Banner "Chế độ AI mẫu" — AnimatedVisibility trượt mượt từ trên */
+.noticeSlot { animation: noticeIn 240ms var(--ease); margin: 8px 14px; }
+@keyframes noticeIn {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px 8px 12px;
+  background: color-mix(in srgb, var(--secondary-container) 78%, transparent);
+  border: 1px solid color-mix(in srgb, var(--secondary) 50%, transparent);
+  border-radius: var(--radius-sm);
+}
+.noticeTexts { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.noticeTitle,
+.noticeBody { color: var(--on-secondary-container); }
+.noticeTitle { font-weight: 700; }
+
+/* Bong bóng tin nhắn */
+.rowUser { display: flex; justify-content: flex-end; }
+.bubbleUser {
+  max-width: min(310px, 78%);
+  padding: 12px 16px;
+  background: var(--primary);
+  color: var(--on-primary);
+  border-radius: 20px 6px 20px 20px; /* topStart/topEnd/bottomEnd/bottomStart của Android */
+  box-shadow: var(--shadow-1);
+}
+.colAssistant { display: flex; flex-direction: column; gap: 8px; }
+.bubbleAssistant {
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 6px 20px 20px 20px;
+  box-shadow: var(--shadow-1);
+}
+.assistantHead { display: flex; align-items: flex-start; }
+.assistantText { flex: 1 1 0; min-width: 0; padding-top: 4px; color: var(--on-surface); }
+.metaRow { display: flex; align-items: center; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.toolChip {
+  padding: 2px 6px;
+  background: var(--surface-variant);
+  color: var(--on-surface-variant);
+  border-radius: 6px;
+}
+.sampleLabel { color: var(--secondary); }
+
+/* Typing indicator */
+.typing {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 18px;
+}
+.typingText { color: var(--on-surface-variant); }
+.spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--primary);
+  border-top-color: transparent;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}

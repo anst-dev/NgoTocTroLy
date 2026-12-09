@@ -1,0 +1,19 @@
+/* Nút icon tròn 48×48 — vùng chạm tối thiểu cho người lớn tuổi. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--on-surface-variant);
+  transition: background-color 140ms var(--ease), color 140ms var(--ease), transform 120ms var(--ease);
+}
+.btn:active:not(:disabled) { transform: scale(0.94); }
+.btn:disabled { opacity: 0.38; }
+.selected { color: var(--primary); }
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+  .selected:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 12%, transparent); }
+}

@@ -1,0 +1,24 @@
+/* Thông báo ngắn nổi đáy — nền nghịch màu để đọc rõ trên mọi nền. */
+.snackbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  bottom: calc(16px + var(--safe-bottom) + var(--snackbar-offset, 0px));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-width: min(360px, calc(100vw - 32px));
+  max-width: 720px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  box-shadow: var(--shadow-4);
+  cursor: pointer;
+  animation: rise 200ms var(--ease);
+}
+.msg { flex: 1; min-width: 0; }
+@keyframes rise { from { transform: translateY(16px); opacity: 0; } }

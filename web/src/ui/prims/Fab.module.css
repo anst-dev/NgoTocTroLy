@@ -1,0 +1,20 @@
+/* Nút nổi M3 — tròn 56 khi chỉ có icon, dạng thuốc bo 16 khi có nhãn. */
+.fab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 56px;
+  min-height: 56px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: var(--shadow-3);
+  transition: box-shadow 140ms var(--ease), transform 120ms var(--ease);
+}
+.extended { width: auto; border-radius: 16px; padding: 0 20px; }
+.fab:active { transform: scale(0.98); }
+@media (hover: hover) {
+  .fab:hover { box-shadow: var(--shadow-4); }
+}
+.icon { display: inline-flex; flex: none; }

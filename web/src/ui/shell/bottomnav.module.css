@@ -1,0 +1,82 @@
+/* NavigationBar (đáy màn hình, các tab chia đều một hàng) & NavigationRail (cột trái 88px) — port NgoTocAppShell.kt. */
+.bar {
+  flex: none;
+  z-index: 5;
+  display: grid;
+  /* Mỗi tab một cột bằng nhau, luôn một hàng (cố định 3 cột thì tab thứ 4 rơi xuống hàng dưới) */
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  padding-bottom: var(--safe-bottom);
+  background: var(--surface);
+  box-shadow: 0 -2px 6px rgba(31, 23, 18, 0.14);
+}
+
+.rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  /* 88px: đủ chỗ cho nhãn "Sơ đồ cây" / "Đóng góp" không bị cắt "…" */
+  width: 88px;
+  padding: 12px 6px;
+  background: var(--surface);
+  border-right: 1px solid var(--outline-variant);
+}
+
+/* Rail mở rộng (expanded ≥1100px) — cột 132px, item chọn pill bo 14, khoảng dọc 14 */
+.railExpanded {
+  gap: 14px;
+  width: 132px;
+  padding: 14px 10px;
+}
+
+.railItemExpanded {
+  min-height: 64px;
+  padding: 12px 4px;
+}
+
+.iconWrapExpanded {
+  border-radius: 14px;
+}
+
+.item,
+.railItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 4px 10px;
+  color: var(--on-surface-variant);
+}
+
+.railItem {
+  width: 100%;
+  min-height: 60px;
+}
+
+.selected {
+  color: var(--primary);
+}
+
+/* Indicator pill phía sau icon (primaryContainer khi chọn) */
+.iconWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 32px;
+  border-radius: 16px;
+}
+
+.selected .iconWrap {
+  background: var(--primary-container);
+}
+
+.label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

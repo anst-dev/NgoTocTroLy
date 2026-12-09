@@ -1,0 +1,160 @@
+/* Design tokens "Sơn mài & Giấy dó" — port của ui/theme/Color.kt, Theme.kt, Type.kt (Android).
+   Quy ước chung cho toàn bộ UI: màu qua biến --*, chữ qua class .t-*, bo góc qua --radius-*. */
+@import './fonts.css';
+
+:root {
+  color-scheme: light;
+  --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Merriweather', Georgia, 'Times New Roman', serif;
+  --ts: 1; /* hệ số phóng chữ: 1.18 khi bật "Cỡ chữ lớn cho người lớn tuổi" */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 30px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --shadow-1: 0 1px 2px rgba(31, 23, 18, 0.1), 0 1px 3px 1px rgba(31, 23, 18, 0.06);
+  --shadow-2: 0 1px 2px rgba(31, 23, 18, 0.12), 0 2px 6px 2px rgba(31, 23, 18, 0.08);
+  --shadow-3: 0 4px 8px 3px rgba(31, 23, 18, 0.1), 0 1px 3px rgba(31, 23, 18, 0.14);
+  --shadow-4: 0 8px 24px rgba(31, 23, 18, 0.2), 0 2px 6px rgba(31, 23, 18, 0.12);
+
+  /* Light — Lacquer & Parchment */
+  --primary: #8c1d18;
+  --on-primary: #ffffff;
+  --primary-container: #fce8e4;
+  --on-primary-container: #410805;
+  --secondary: #a6731e;
+  --on-secondary: #ffffff;
+  --secondary-container: #f6e7c8;
+  --on-secondary-container: #3a2404;
+  --tertiary: #1f6342;
+  --on-tertiary: #ffffff;
+  --tertiary-container: #ddf3e6;
+  --on-tertiary-container: #0a331f;
+  --background: #faf5ec;
+  --on-background: #1f1712;
+  --surface: #fffdf9;
+  --on-surface: #1f1712;
+  --surface-variant: #f2e8d9;
+  --on-surface-variant: #53453b;
+  --outline: #dacbb6;
+  --outline-variant: #e7dbc9;
+  --error: #b3261e;
+  --on-error: #ffffff;
+  --error-container: #f9dedc;
+  --on-error-container: #410e0b;
+  --scrim: rgba(31, 23, 18, 0.45);
+
+  /* Thanh tiêu đề thương hiệu: sơn đỏ + chữ ngà (chữ trắng của status bar iPhone luôn đọc được) */
+  --header-bg: linear-gradient(120deg, #a3271f 0%, #8c1d18 48%, #63110d 100%);
+  --header-text: #fffdf9;
+  --header-muted: #f6e7c8;
+  --header-line: rgba(246, 231, 200, 0.28);
+  --paper-noise-opacity: 0.55;
+  --inverse-surface: #35291f;
+  --inverse-on-surface: #fff8f0;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --primary: #f29b8e;
+  --on-primary: #540d09;
+  --primary-container: #6f1612;
+  --on-primary-container: #ffdad4;
+  --secondary: #e7be6b;
+  --on-secondary: #3d2703;
+  --secondary-container: #593b08;
+  --on-secondary-container: #ffe5b4;
+  --tertiary: #8bd8af;
+  --on-tertiary: #063820;
+  --tertiary-container: #145134;
+  --on-tertiary-container: #b3f2ce;
+  --background: #16110e;
+  --on-background: #f5ece1;
+  --surface: #201914;
+  --on-surface: #f5ece1;
+  --surface-variant: #2c231d;
+  --on-surface-variant: #cbbeaf;
+  --outline: #473a30;
+  --outline-variant: #362b23;
+  --error: #f2b8b5;
+  --on-error: #601410;
+  --error-container: #601410;
+  --on-error-container: #f9dedc;
+  --scrim: rgba(0, 0, 0, 0.6);
+  --header-bg: linear-gradient(120deg, #7a1712 0%, #5e110d 50%, #420a07 100%);
+  --paper-noise-opacity: 0.3;
+  --inverse-surface: #ebddcb;
+  --inverse-on-surface: #3a2e24;
+}
+
+/* ── Thang chữ (Type.kt): cỡ sp của Android nhân với hệ số --ts ── */
+.t-headline-medium { font-family: var(--font-serif); font-weight: 700; font-size: calc(24px * var(--ts)); line-height: calc(32px * var(--ts)); }
+.t-headline-small { font-family: var(--font-serif); font-weight: 700; font-size: calc(20px * var(--ts)); line-height: calc(28px * var(--ts)); }
+.t-title-large { font-family: var(--font-serif); font-weight: 700; font-size: calc(19px * var(--ts)); line-height: calc(26px * var(--ts)); }
+.t-title-medium { font-weight: 600; font-size: calc(17px * var(--ts)); line-height: calc(24px * var(--ts)); }
+.t-title-small { font-weight: 600; font-size: calc(15px * var(--ts)); line-height: calc(21px * var(--ts)); }
+.t-body-large { font-weight: 400; font-size: calc(16.5px * var(--ts)); line-height: calc(25px * var(--ts)); }
+.t-body-medium { font-weight: 400; font-size: calc(15px * var(--ts)); line-height: calc(22px * var(--ts)); }
+.t-body-small { font-weight: 400; font-size: calc(13.5px * var(--ts)); line-height: calc(19px * var(--ts)); }
+.t-label-large { font-weight: 600; font-size: calc(15px * var(--ts)); line-height: calc(20px * var(--ts)); }
+.t-label-medium { font-weight: 500; font-size: calc(13px * var(--ts)); line-height: calc(18px * var(--ts)); }
+.t-label-small { font-weight: 500; font-size: calc(12px * var(--ts)); line-height: calc(16px * var(--ts)); }
+
+/* Dấu hiệu Zalo / Facebook trong Danh bạ — màu thương hiệu, không đổi theo theme */
+:root {
+  --brand-zalo: #0068ff;
+  --brand-facebook: #0866ff;
+}
+
+/* ── Reset & nền ── */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overscroll-behavior: none; }
+html { background: var(--background); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: calc(15px * var(--ts));
+  line-height: calc(22px * var(--ts));
+  color: var(--on-background);
+  background: var(--background);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: anywhere;
+}
+/* Vân giấy dó rất nhẹ phủ lên nền */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--paper-noise-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .26 0 0 0 0 .15 0 0 0 .045 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+h1, h2, h3, h4, p { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { background: none; border: 0; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+img, svg { display: block; }
+a { color: var(--primary); text-decoration: none; }
+:focus-visible { outline: 3px solid var(--secondary); outline-offset: 2px; border-radius: 4px; }
+* { scrollbar-width: thin; scrollbar-color: var(--outline) transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--outline); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* ── Tiện ích bố cục tối thiểu ── */
+.row { display: flex; flex-direction: row; align-items: center; }
+.col { display: flex; flex-direction: column; }
+.grow { flex: 1 1 0; min-width: 0; min-height: 0; }
+.wrap { flex-wrap: wrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

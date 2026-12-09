@@ -1,0 +1,22 @@
+/* Thẻ nền giấy — mặt mặc định và viền màu theo tone. */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+  padding: 16px;
+  color: var(--on-surface);
+}
+.primary { border: 1.3px solid color-mix(in srgb, var(--primary) 55%, transparent); }
+.secondary { border: 1.2px solid color-mix(in srgb, var(--secondary) 65%, transparent); }
+.tertiary { border: 1px solid color-mix(in srgb, var(--tertiary) 50%, transparent); }
+.clickable {
+  display: block;
+  width: 100%;
+  text-align: left;
+  transition: transform 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+.clickable:active { transform: scale(0.98); }
+@media (hover: hover) {
+  .clickable:hover { transform: translateY(-1px); box-shadow: var(--shadow-3); }
+}

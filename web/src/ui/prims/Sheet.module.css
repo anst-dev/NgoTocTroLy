@@ -1,0 +1,49 @@
+/* ModalBottomSheet M3 — đáy màn hình, rộng ≥680px thì thành thẻ nổi căn giữa. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  cursor: pointer;
+  animation: fadeIn 200ms var(--ease);
+}
+.panel {
+  position: relative;
+  width: 100%;
+  max-height: 92dvh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  animation: slideUp 280ms var(--ease);
+}
+@media (min-width: 680px) {
+  .panel { max-width: 680px; border-radius: var(--radius-lg); margin-bottom: 24px; }
+}
+.handle {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 6px;
+  touch-action: none;
+  cursor: grab;
+}
+.handleBar { width: 32px; height: 4px; border-radius: 999px; background: var(--outline-variant); }
+.titleRow { flex: none; display: flex; align-items: center; gap: 8px; padding: 2px 12px 4px 20px; }
+.title { flex: 1; min-width: 0; color: var(--primary); }
+.body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px calc(20px + var(--safe-bottom));
+}
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes slideUp { from { transform: translateY(100%); opacity: 0.6; } }

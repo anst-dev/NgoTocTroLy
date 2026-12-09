@@ -1,0 +1,80 @@
+/* TopBar thương hiệu — nền gradient sơn đỏ + chữ ngà, khác Surface thường (quyết định riêng của web). */
+.bar {
+  flex: none;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) 10px calc(14px + var(--safe-left));
+  background: var(--header-bg);
+  color: var(--header-text);
+  box-shadow: var(--shadow-2);
+}
+
+.logo {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--header-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--header-muted);
+}
+
+/* Medium+ (≥600px, tablet dọc / laptop hẹp): đệm rộng hơn */
+@media (min-width: 600px) {
+  .bar {
+    padding: calc(16px + var(--safe-top)) calc(20px + var(--safe-right)) 16px calc(20px + var(--safe-left));
+  }
+}
+
+/* Expanded (≥1100px): logo 48, khoảng giữa 16 */
+@media (min-width: 1100px) {
+  .bar { gap: 16px; }
+  .logo { width: 48px; height: 48px; }
+}
+
+.titles {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.title,
+.subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.title { color: var(--header-text); }
+.subtitle { color: var(--header-muted); }
+
+/* Nút TTS pill — bật: nền trắng mờ viền ngà; tắt: trong suốt viền mờ */
+.tts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--header-line);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--header-muted);
+}
+
+.ttsOn {
+  border-color: var(--header-muted);
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--header-text);
+}
+
+/* Expanded (≥1100px): TTS pill đệm rộng — phải đứng sau quy tắc .tts gốc để không bị ghi đè */
+@media (min-width: 1100px) {
+  .tts { padding: 10px 16px; }
+}

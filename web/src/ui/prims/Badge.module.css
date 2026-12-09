@@ -1,0 +1,14 @@
+/* Nhãn dán nhỏ bo 8px theo tone màu container. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.primary { background: var(--primary-container); color: var(--on-primary-container); }
+.secondary { background: var(--secondary-container); color: var(--on-secondary-container); }
+.tertiary { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.neutral { background: var(--surface-variant); color: var(--on-surface-variant); }
+.error { background: var(--error-container); color: var(--on-error-container); }

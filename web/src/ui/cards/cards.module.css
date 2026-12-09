@@ -1,0 +1,99 @@
+/* Bố cục dùng chung cho 8 Rich Card — màu chỉ qua token, khoảng cách mirror Spacer của Compose. */
+.list { display: flex; flex-direction: column; gap: 12px; }
+
+/* Bố cục lưới khi expanded (variant="grid") — mỗi card 1 ô, xếp từ trên */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+/* Mentor dạng lưới: header chiếm cả hàng, từng mentor là 1 khối bo viền như card con */
+.mentorGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.mentorGridHeader { grid-column: 1 / -1; }
+.mentorEntry { min-width: 0; }
+.mentorGrid .mentorEntry {
+  padding: 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.row { display: flex; align-items: center; gap: 12px; }
+.row8 { display: flex; align-items: center; gap: 8px; }
+.rowBetween { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wrapRow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.btnRow { display: flex; gap: 10px; margin-top: 14px; }
+.btnRow > * { flex: 1; min-width: 0; }
+
+.mt6 { margin-top: 6px; }
+.mt8 { margin-top: 8px; }
+.mt10 { margin-top: 10px; }
+.mt12 { margin-top: 12px; }
+.mt14 { margin-top: 14px; }
+
+/* Hộp nhấn nền surfaceVariant (alpha 0.65–0.7 của Compose) */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: color-mix(in srgb, var(--surface-variant) 70%, transparent);
+  border-radius: var(--radius-xs);
+  padding: 12px;
+}
+.boxSecondary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  border-radius: var(--radius-xs);
+  padding: 12px;
+}
+.noteBox { border-radius: var(--radius-xs); padding: 12px; margin-top: 14px; }
+.noteConfirmed { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.noteCancelled { background: var(--surface-variant); color: var(--on-surface-variant); }
+
+.muted { color: var(--on-surface-variant); }
+.primaryText { color: var(--primary); font-weight: 600; }
+.titlePrimary { color: var(--primary); }
+.tertiaryText { color: var(--tertiary); }
+.iconPrimary { color: var(--primary); flex: none; }
+.iconTertiary { color: var(--tertiary); flex: none; }
+.iconMuted { color: var(--on-surface-variant); flex: none; }
+.italic { font-style: italic; }
+.bold { font-weight: 700; }
+.mediumWeight { font-weight: 500; }
+.preLine { white-space: pre-line; }
+.indent { padding-left: 26px; }
+.divider { border-top: 1px solid var(--outline-variant); margin: 12px 0; }
+
+/* Vòng tròn điểm dừng lộ trình (22px nền secondary) & vòng tròn header Tết (44px nền primary) */
+.stopDot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  border-radius: 50%;
+  background: var(--secondary);
+  color: var(--on-secondary);
+}
+.routeCircle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+}
