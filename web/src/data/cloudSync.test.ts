@@ -13,7 +13,7 @@ import type {
 } from '../app/contracts';
 import type { Member, NgoTocKnowledge, Relationship, SupportRequest, TetSchedule } from '../domain/types';
 import { emptyDraft, type Contribution } from '../domain/contribution';
-import { initialMembers } from '../domain/seed';
+import { initialMembers, initialRelationships } from '../domain/seed';
 import { CLOUD_COLLECTIONS, createCloudSync, FirestoreClanMappers } from './cloudSync';
 import { contributionToMap } from './contributionCloud';
 import { getContributionStore } from './contributionStore';
@@ -282,6 +282,39 @@ describe('createCloudSync.start', () => {
     expect(repo.db.get().members.map((m) => m.id)).toEqual(['m_be', 'm_anh', 'm_hi']);
     // Mỗi lô merge hợp lệ → persist localStorage đúng 1 lần
     expect(repo.persistSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('local chỉ có dữ liệu mẫu (sample seed) + remote có bản ghi thật (m_ngo_sy_*) → thay thế sạch không trộn lẫn', async () => {
+    const repo = makeRepo({
+      members: initialMembers(),
+      relationships: initialRelationships(),
+    });
+    const fake = makeFakeFirestore({});
+    const cloud = createCloudSync(repo, { firestore: fake.firestore, getUid: () => 'uid_1' });
+    cloud.start(true);
+    await until(() => fake.registered.length === 6);
+
+    const membersCb = fake.registered.find((r) => r.q.name === 'members')!.cb;
+    const relsCb = fake.registered.find((r) => r.q.name === 'relationships')!.cb;
+    membersCb(
+      [
+        { id: 'm_ngo_sy_tuan_anh', data: () => ({ full_name: 'Ngô Sỹ Tuấn Anh', generation: 4 }) },
+        { id: 'm_ngo_sy_danh', data: () => ({ full_name: 'Ngô Sỹ Danh', generation: 1 }) },
+      ],
+      null,
+    );
+    relsCb(
+      [
+        {
+          id: 'r_kha_danh',
+          data: () => ({ from_member_id: 'm_ngo_sy_kha', to_member_id: 'm_ngo_sy_danh', relation_type: 'FATHER' }),
+        },
+      ],
+      null,
+    );
+
+    expect(repo.db.get().members.map((m) => m.id)).toEqual(['m_ngo_sy_danh', 'm_ngo_sy_tuan_anh']);
+    expect(repo.db.get().relationships.map((r) => r.id)).toEqual(['r_kha_danh']);
   });
 
   it('stop() gỡ hết listener; start cùng uid lần 2 không đăng đúp', async () => {

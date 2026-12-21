@@ -266,6 +266,8 @@ export interface Controller {
   updateTetRsvpDirect(scheduleId: string, status: RsvpStatus): void;
   toggleSupportResolvedDirect(requestId: string): void;
   addMemberDirectly(input: AddMemberInput): void;
+  /** Sửa hồ sơ thành viên có sẵn (giữ id, avatar, thẻ mentor, tiểu sử/tọa độ mộ đã có). */
+  updateMemberDirectly(memberId: string, input: AddMemberInput): void;
   createTetScheduleDirectly(title: string, startTimeIso: string, stopsText: string, leaderName: string): void;
   createSupportRequestDirectly(title: string, description: string, visibility: SupportVisibility): void;
 

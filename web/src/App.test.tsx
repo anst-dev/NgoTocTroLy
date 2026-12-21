@@ -1,5 +1,5 @@
 /**
- * Test tích hợp App: shell thật + controller thật (Firebase chưa cấu hình → mọi factory tự fail-safe).
+ * Test tích hợp App: shell thật + controller thật (NoOp auth + cloud chưa cấu hình → tự fail-safe).
  * Kiểm chứng ghép hoàn chỉnh: TopBar, 3 tab, welcome message, hash routing #/chat | #/tree | #/clan.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -8,7 +8,7 @@ import App from './App';
 import { AppProvider } from './app/context';
 import { createController } from './app/controller';
 import { createCloudSync } from './data/cloudSync';
-import { createFirebaseAuth } from './data/firebaseAuth';
+import { createNoOpAuth } from './data/firebaseAuth';
 import { createLocalRepository } from './data/localRepository';
 import { installBrowserMocks } from './test/browser';
 
@@ -16,7 +16,7 @@ import { installBrowserMocks } from './test/browser';
 function renderApp(): ReturnType<typeof render> {
   installBrowserMocks();
   const repo = createLocalRepository();
-  const authRepo = createFirebaseAuth();
+  const authRepo = createNoOpAuth(); // 3 tầng: Web → ABP → DB; không cấu hình backend → NoOp auth
   const cloud = createCloudSync(repo, { getUid: () => authRepo.auth.get().uid });
   const controller = createController({ repo, auth: authRepo, cloud });
   return render(

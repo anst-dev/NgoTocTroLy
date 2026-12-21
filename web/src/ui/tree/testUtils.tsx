@@ -126,6 +126,7 @@ export function makeFakeController(stateOverrides: Partial<ChatUiState> = {}): C
     updateTetRsvpDirect: vi.fn(),
     toggleSupportResolvedDirect: vi.fn(),
     addMemberDirectly: vi.fn(),
+    updateMemberDirectly: vi.fn(),
     createTetScheduleDirectly: vi.fn(),
     createSupportRequestDirectly: vi.fn(),
     toggleLargeTextMode: vi.fn(),

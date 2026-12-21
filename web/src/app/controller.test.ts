@@ -510,6 +510,49 @@ describe('ChatViewModel — thao tác trực tiếp từ tab khác', () => {
     expect(createLocalRepository().db.get().members.some((m) => m.fullName === 'Ngô Minh Khang')).toBe(true);
   });
 
+  it('updateMemberDirectly: giữ id, quan hệ và metadata ngoài form; lưu cloud và làm mới hồ sơ đang hoạt động', () => {
+    const cloud = new FakeCloud();
+    const controller = makeController({ cloud });
+    const original = controller.repo.db.get().members.find((m) => m.id === 'm_anh_minh');
+    expect(original).toBeDefined();
+    if (!original) return;
+    const relationshipsBefore = controller.repo.db.get().relationships;
+
+    controller.updateMemberDirectly('m_anh_minh', {
+      fullName: 'Ngô Đức Minh mới',
+      aliasesText: 'Minh mới, Anh Minh',
+      generation: 5,
+      phone: '0912345678',
+      location: 'Hà Nội',
+      occupation: 'Kỹ sư',
+      isDeceased: false,
+      lunarDay: null,
+      lunarMonth: null,
+      relatedMemberId: null,
+      relationType: null,
+    });
+
+    const updated = controller.repo.db.get().members.find((m) => m.id === original.id);
+    expect(updated).toMatchObject({
+      id: original.id,
+      fullName: 'Ngô Đức Minh mới',
+      aliases: ['Minh mới', 'Anh Minh'],
+      generation: 5,
+      phone: '0912345678',
+      location: 'Hà Nội',
+      occupation: 'Kỹ sư',
+      avatarUrl: original.avatarUrl,
+      facebookLink: original.facebookLink,
+      mentorTags: original.mentorTags,
+      isMentorAvailable: original.isMentorAvailable,
+    });
+    expect(controller.repo.db.get().relationships).toEqual(relationshipsBefore);
+    expect(controller.state.get().activeMember?.fullName).toBe('Ngô Đức Minh mới');
+    expect(controller.state.get().notice).toBe('Đã cập nhật hồ sơ Ngô Đức Minh mới.');
+    expect(cloud.writes).toContainEqual(['members', original.id]);
+    expect(createLocalRepository().db.get().members.find((m) => m.id === original.id)?.fullName).toBe('Ngô Đức Minh mới');
+  });
+
   it('createTetScheduleDirectly / createSupportRequestDirectly / updateTetRsvpDirect / toggleSupportResolvedDirect / selectActiveMember', async () => {
     const cloud = new FakeCloud();
     const controller = makeController({ agent: new FakeAgent(), cloud });

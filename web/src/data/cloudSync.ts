@@ -1,9 +1,12 @@
 /**
- * Cloud Firestore đồng bộ 2 chiều — port của FirestoreSyncedClanRepository.kt + FirestoreClanMappers.kt:
+ * Đồng bộ đám mây 2 chiều — port của FirestoreSyncedClanRepository.kt + FirestoreClanMappers.kt:
  * - Snapshot listeners 5 collection (members, relationships, tet_schedules, support_requests, ngotoc_knowledge)
  *   + hàng chờ `contributions` (W9: admin nghe tất cả, member nghe theo author_uid).
  * - onLocalWrite = pushDocSafely (set merge, im lặng khi lỗi/chưa đăng nhập).
- * - seedCloudIfEmpty: đẩy dữ liệu khởi tạo nếu Firestore còn trống.
+ * - seedCloudIfEmpty: đẩy dữ liệu khởi tạo nếu backend còn trống.
+ *
+ * Kiến trúc 3 tầng NGHIÊM NGỘT Web → ABP Backend → DB: backend duy nhất là ABP REST API
+ * (createAbpApiAdapter) — KHÔNG có fallback Firestore/Supabase trực tiếp từ client.
  */
 import type { ClanRepository, CloudSync, DocData, FirestoreLike, QueryLike } from '../app/contracts';
 import type {
@@ -33,7 +36,8 @@ import {
   initialTetSchedules,
 } from '../domain/seed';
 import { fail, ok, type Result } from '../lib/utils';
-import { createFirestoreAdapter, getFirebaseApp, isFirebaseConfigured } from './firebaseApp';
+import { createAbpApiAdapter } from './abpApiAdapter';
+import { backendConfig, isAbpApiConfigured } from './backendConfig';
 import { contributionToMap, docToContribution, CONTRIBUTIONS_COLLECTION } from './contributionCloud';
 import { getContributionStore, mergeFromCloud } from './contributionStore';
 
@@ -70,6 +74,14 @@ const idOrDocId = (v: unknown, docId: string): string => nonBlank(asString(v)) ?
 
 const RSVP_STATUSES: readonly RsvpStatus[] = ['JOINED', 'DECLINED'];
 const SUPPORT_STATUSES: readonly SupportStatus[] = ['OPEN', 'RESOLVED'];
+
+const SAMPLE_SEED_IDS: Record<Collection, ReadonlySet<string>> = {
+  members: new Set(initialMembers().map((x) => x.id)),
+  relationships: new Set(initialRelationships().map((x) => x.id)),
+  tetSchedules: new Set(initialTetSchedules().map((x) => x.id)),
+  supportRequests: new Set(initialSupportRequests().map((x) => x.id)),
+  knowledge: new Set(initialNgoTocKnowledge().map((x) => x.id)),
+};
 
 /**
  * Bộ chuyển đổi thuần giữa Domain Models và Map Firestore — port NGUYÊN FirestoreClanMappers.kt.
@@ -268,8 +280,9 @@ const byStartTimeIso = (a: TetSchedule, b: TetSchedule): number =>
 const byCreatedAtDesc = (a: SupportRequest, b: SupportRequest): number => b.createdAtMillis - a.createdAtMillis;
 
 /**
- * Port của FirestoreSyncedClanRepository (phần Cloud).
- * opts cho phép inject fake FirestoreLike / getUid khi unit-test; không inject → lazy nạp từ firebaseApp.ts.
+ * Port của FirestoreSyncedClanRepository (phần Cloud) trên backend ABP.
+ * opts cho phép inject fake FirestoreLike / getUid khi unit-test; không inject → dùng ABP API
+ * same-origin qua dev-proxy (cần VITE_API_BASE_URL).
  */
 export function createCloudSync(
   repo: ClanRepository,
@@ -289,28 +302,19 @@ export function createCloudSync(
     return contributionStoreRef;
   };
 
-  // Không inject getUid → lấy uid từ Firebase Auth (nạp động, cache một lần).
-  let cachedUid: string | null = null;
-  if (!opts?.getUid) {
-    void (async () => {
-      try {
-        const app = await getFirebaseApp();
-        if (!app) return;
-        const mod = await import('firebase/auth');
-        cachedUid = mod.getAuth(app).currentUser?.uid ?? null;
-      } catch {
-        /* bỏ qua — giữ chế độ cục bộ */
-      }
-    })();
-  }
-  const getUid = (): string | null => (opts?.getUid ? opts.getUid() : cachedUid);
+  // Không inject getUid → null (uid đến từ phiên đăng nhập ABP qua opts.getUid ở main.tsx).
+  const getUid = (): string | null => (opts?.getUid ? opts.getUid() : null);
 
-  const resolveFirestore = (): Promise<FirestoreLike | null> => {
+  /**
+   * Backend đám mây duy nhất: ABP REST API (FirestoreLike qua createAbpApiAdapter).
+   * Inject (test) → dùng đúng đối tượng được truyền; không cấu hình VITE_API_BASE_URL → null
+   * (chạy chế độ cục bộ). KHÔNG có đường Firestore/Supabase trực tiếp từ client.
+   */
+  const resolveBackend = (): Promise<FirestoreLike | null> => {
     if (injected) return Promise.resolve(firestoreRef);
+    if (!isAbpApiConfigured) return Promise.resolve(null);
     if (!adapterPromise) {
-      adapterPromise = getFirebaseApp()
-        .then((app) => (app ? createFirestoreAdapter(app) : null))
-        .catch(() => null);
+      adapterPromise = Promise.resolve(createAbpApiAdapter(backendConfig.apiBaseUrl));
     }
     return adapterPromise;
   };
@@ -324,10 +328,25 @@ export function createCloudSync(
     remote: ClanDb[K],
     compare?: (a: ClanDb[K][number], b: ClanDb[K][number]) => number,
   ): void => {
-    const byId = new Map<string, ClanDb[K][number]>();
-    for (const item of repo.db.get()[key]) byId.set(item.id, item);
-    for (const item of remote) byId.set(item.id, item);
-    const merged = [...byId.values()];
+    const local = repo.db.get()[key];
+    // Cloud có ít nhất 1 bản ghi thật → dữ liệu mẫu (m_cu_to, r1, …) bị LOẠI BỎ sạch khỏi local,
+    // kể cả khi local đã bị trộn sẵn mẫu + thật từ các phiên cũ (không chỉ khi local toàn mẫu).
+    const hasNonSeedRemote = remote.some((item) => !SAMPLE_SEED_IDS[key].has(item.id));
+
+    let merged: ClanDb[K];
+    if (hasNonSeedRemote) {
+      const byId = new Map<string, ClanDb[K][number]>();
+      for (const item of local) {
+        if (!SAMPLE_SEED_IDS[key].has(item.id)) byId.set(item.id, item);
+      }
+      for (const item of remote) byId.set(item.id, item);
+      merged = [...byId.values()] as ClanDb[K];
+    } else {
+      const byId = new Map<string, ClanDb[K][number]>();
+      for (const item of local) byId.set(item.id, item);
+      for (const item of remote) byId.set(item.id, item);
+      merged = [...byId.values()] as ClanDb[K];
+    }
     if (compare) merged.sort(compare);
     const patch: Partial<ClanDb> = {};
     (patch as Record<Collection, unknown>)[key] = merged;
@@ -356,7 +375,7 @@ export function createCloudSync(
     const uid = getUid();
     if (!uid) return;
     void (async () => {
-      const db = await resolveFirestore();
+      const db = await resolveBackend();
       if (!db) return;
       // Giống Kotlin: đã đăng ký cho đúng uid này rồi → không đăng đúp.
       if (lastSyncedUid === uid && listeners.length > 0) return;
@@ -436,7 +455,7 @@ export function createCloudSync(
   const onLocalWrite = (collection: Collection | 'contributions', id: string): void => {
     void (async () => {
       try {
-        const db = await resolveFirestore();
+        const db = await resolveBackend();
         if (!db) return;
         const uid = getUid();
         if (!uid) return;
@@ -452,7 +471,7 @@ export function createCloudSync(
   /** seedCloudIfEmpty: đẩy dữ liệu khởi tạo lên Cloud nếu Firestore còn trống (chỉ đẩy nếu có quyền). */
   const seedCloudIfEmpty = async (isAdminElder: boolean): Promise<Result<number>> => {
     try {
-      const db = await resolveFirestore();
+      const db = await resolveBackend();
       if (!db) throw new Error('Firestore chưa sẵn sàng.');
       const uid = getUid();
       if (!uid) throw new Error('Cần đăng nhập trước khi đồng bộ lên Cloud.');
@@ -498,7 +517,7 @@ export function createCloudSync(
 
   return {
     get isConfigured(): boolean {
-      return injected ? firestoreRef !== null : isFirebaseConfigured;
+      return injected ? firestoreRef !== null : isAbpApiConfigured;
     },
     start,
     stop,

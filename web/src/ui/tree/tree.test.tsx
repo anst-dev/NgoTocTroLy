@@ -99,6 +99,33 @@ describe('Sơ đồ Gia phả (TreeScreen)', () => {
     expect(controller.askAiFromOtherTab).toHaveBeenCalledWith('Tìm Ngô Văn Phúc');
   });
 
+  it('Sửa hồ sơ từ sheet: nạp sẵn dữ liệu, lưu thay đổi với đúng id và không thay đổi quan hệ', () => {
+    const { controller } = renderTree();
+    fireEvent.click(screen.getByTestId('tree_node_m_anh_minh'));
+    fireEvent.click(screen.getByTestId('tree_edit_member_btn'));
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('Sửa hồ sơ: Ngô Đức Minh');
+    expect(screen.getByTestId('tree_add_name_input')).toHaveValue('Ngô Đức Minh');
+    expect(screen.getByLabelText('Đời thứ')).toHaveValue('4');
+    expect(screen.queryByText('Gắn nhánh quan hệ trên sơ đồ:')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId('tree_add_name_input'), { target: { value: 'Ngô Đức Minh mới' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(controller.updateMemberDirectly).toHaveBeenCalledWith('m_anh_minh', {
+      fullName: 'Ngô Đức Minh mới',
+      aliasesText: 'Anh Minh, Minh IT, Minh Trưởng đoàn',
+      generation: 4,
+      phone: '0904556677',
+      location: 'Thanh Xuân, Hà Nội',
+      occupation: 'Kỹ sư Phần mềm cao cấp',
+      isDeceased: false,
+      lunarDay: null,
+      lunarMonth: null,
+      relatedMemberId: null,
+      relationType: null,
+    });
+  });
+
   it('Thành viên còn sống có SĐT: bấm "Gọi điện" mở trình quay số', () => {
     renderTree();
     fireEvent.click(screen.getByTestId('tree_node_m_anh_minh'));

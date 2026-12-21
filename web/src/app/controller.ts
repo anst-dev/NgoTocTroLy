@@ -214,11 +214,12 @@ export function createController(opts: ControllerOptions = {}): Controller {
     applyTextScale(next.largeTextMode);
   });
 
-  // (a) activeMember: prefs.activeMemberId → m_anh_minh → người còn sống đầu tiên
+  // (a) activeMember: prefs.activeMemberId → m_anh_minh → m_ngo_sy_tuan_anh → người còn sống đầu tiên
   const initialDb: ClanDb = repo.db.get();
   const initialActive =
     initialDb.members.find((m) => m.id === prefs.get().activeMemberId) ??
     initialDb.members.find((m) => !m.isDeceased && m.id === 'm_anh_minh') ??
+    initialDb.members.find((m) => !m.isDeceased && m.id === 'm_ngo_sy_tuan_anh') ??
     initialDb.members.find((m) => !m.isDeceased) ??
     null;
   const restored = restoreChat();
@@ -239,7 +240,7 @@ export function createController(opts: ControllerOptions = {}): Controller {
     notice: null,
   });
 
-  // (b) DB đổi → tính lại activeMember (nếu id mất → m_anh_minh → người sống đầu tiên) + ngày giỗ sắp tới
+  // (b) DB đổi → tính lại activeMember (nếu id mất → m_anh_minh → m_ngo_sy_tuan_anh → người sống đầu tiên) + ngày giỗ sắp tới
   repo.db.subscribe(() => {
     const { members, relationships } = repo.db.get();
     state.set((s) => {
@@ -248,6 +249,7 @@ export function createController(opts: ControllerOptions = {}): Controller {
       const selected =
         (current !== null ? members.find((m) => m.id === current.id) : undefined) ??
         living.find((m) => m.id === 'm_anh_minh') ??
+        living.find((m) => m.id === 'm_ngo_sy_tuan_anh') ??
         living[0] ??
         null;
       return {
@@ -587,6 +589,45 @@ export function createController(opts: ControllerOptions = {}): Controller {
     notify(`Đã thêm ${cleanName} vào sơ đồ gia phả.`);
   }
 
+  function updateMemberDirectly(memberId: string, input: AddMemberInput): void {
+    const cleanName = input.fullName.trim();
+    if (cleanName === '') return;
+    const existing = repo.db.get().members.find((m) => m.id === memberId);
+    if (existing === undefined) return;
+    const aliases = input.aliasesText.split(',').map((a) => a.trim()).filter((a) => a !== '');
+    // Giữ nguyên tiểu sử / tọa độ mộ đã có: form chỉ sửa ngày/tháng ÂL. Tắt "đã khuất" → KHÔNG xóa
+    // dữ liệu giỗ cũ (sheet vốn chỉ hiện giỗ khi isDeceased), bật lại là còn nguyên.
+    const memorial: MemorialInfo | null = input.isDeceased
+      ? {
+          lunarDay: input.lunarDay !== null ? clamp(input.lunarDay, 1, 30) : (existing.memorialInfo?.lunarDay ?? 1),
+          lunarMonth: input.lunarMonth !== null ? clamp(input.lunarMonth, 1, 12) : (existing.memorialInfo?.lunarMonth ?? 1),
+          isLeapMonth: existing.memorialInfo?.isLeapMonth ?? false,
+          graveLat: existing.memorialInfo?.graveLat ?? null,
+          graveLng: existing.memorialInfo?.graveLng ?? null,
+          biography: existing.memorialInfo?.biography ?? '',
+        }
+      : existing.memorialInfo;
+    const cleanPhone = input.phone.trim();
+    const member: Member = {
+      ...existing,
+      fullName: cleanName,
+      aliases,
+      generation: clamp(input.generation, 1, 12),
+      isDeceased: input.isDeceased,
+      phone: cleanPhone,
+      zaloLink: cleanPhone !== '' ? `https://zalo.me/${cleanPhone}` : '',
+      location: input.location.trim(),
+      occupation: input.occupation.trim(),
+      memorialInfo: memorial,
+    };
+    repo.upsertMember(member);
+    cloud.onLocalWrite('members', member.id);
+
+    // Đang đặt chính người này làm "tôi" → làm mới hồ sơ + ngày giỗ sắp tới ngay trên Chat
+    if (state.get().activeMember?.id === member.id) selectActiveMember(member);
+    notify(`Đã cập nhật hồ sơ ${cleanName}.`);
+  }
+
   function createTetScheduleDirectly(title: string, startTimeIso: string, stopsText: string, leaderName: string): void {
     const cleanTitle = title.trim();
     if (cleanTitle === '') return;
@@ -736,6 +777,7 @@ export function createController(opts: ControllerOptions = {}): Controller {
     updateTetRsvpDirect,
     toggleSupportResolvedDirect,
     addMemberDirectly,
+    updateMemberDirectly,
     createTetScheduleDirectly,
     createSupportRequestDirectly,
     toggleLargeTextMode,

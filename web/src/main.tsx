@@ -1,7 +1,8 @@
 /**
- * Điểm vào ứng dụng — dựng controller hoàn chỉnh (repo cục bộ + Firebase fail-safe)
- * rồi render App. Firebase/Gemini khởi động bất đồng bộ, không chặn lần render đầu;
- * không cấu hình → tự rơi về AI mẫu cục bộ (createLocalAgent).
+ * Điểm vào ứng dụng — kiến trúc 3 tầng Web → ABP Backend → DB:
+ * - Đăng nhập/đồng bộ: ABP API khi cấu hình VITE_API_BASE_URL, không thì NoOp (chạy cục bộ).
+ * - Gemini AI (nếu có Firebase) khởi động bất đồng bộ, chỉ dùng cho AI — KHÔNG dùng cho DB.
+ * Không cấu hình → tự rơi về AI mẫu cục bộ (createLocalAgent).
  */
 import { createRoot } from 'react-dom/client';
 import './styles/tokens.css';
@@ -10,13 +11,16 @@ import { createLocalAgent } from './agent/localAgent';
 import { AppProvider } from './app/context';
 import { attachAgent, createController } from './app/controller';
 import { createCloudSync } from './data/cloudSync';
-import { createFirebaseAuth } from './data/firebaseAuth';
+import { createAbpAuth } from './data/abpAuth';
+import { backendConfig, isAbpApiConfigured } from './data/backendConfig';
+import { createNoOpAuth } from './data/firebaseAuth';
 import { getFirebaseApp } from './data/firebaseApp';
 import { createLocalRepository } from './data/localRepository';
 import App from './App';
 
 const repo = createLocalRepository();
-const authRepo = createFirebaseAuth(); // chưa cấu hình → tự hành xử như NoOp
+// Backend ABP (OpenIddict Bearer token cross-origin hoặc cookie same-origin) khi cấu hình; không thì NoOp.
+const authRepo = isAbpApiConfigured ? createAbpAuth(backendConfig.apiBaseUrl) : createNoOpAuth();
 const cloud = createCloudSync(repo, { getUid: () => authRepo.auth.get().uid });
 const controller = createController({ repo, auth: authRepo, cloud });
 

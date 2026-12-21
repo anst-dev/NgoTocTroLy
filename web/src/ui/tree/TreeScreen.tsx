@@ -12,6 +12,7 @@ import {
   MapPin,
   MessageCircle,
   Network,
+  Pencil,
   Phone,
   Plus,
   Search,
@@ -66,6 +67,8 @@ export function TreeScreen(): ReactNode {
   const [displayMode, setDisplayMode] = useState<TreeDisplayMode>('DIAGRAM');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  // Thành viên đang được sửa hồ sơ (dialog nạp sẵn dữ liệu cũ — giữ id, giữ quan hệ hiện có)
+  const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [showAddDialog, setShowAddDialog] = useState(false);
   // Danh bạ nằm luôn trong màn này:
   //  - iPad / máy tính (≥900px): khung danh bạ bên phải cây.
@@ -107,6 +110,12 @@ export function TreeScreen(): ReactNode {
     [matchedIds, focusRequest],
   );
   const layout = useMemo(() => buildTreeLayout(db.members, db.relationships), [db.members, db.relationships]);
+
+  // Sau khi lưu sửa hồ sơ, sheet chi tiết phải hiện dữ liệu mới → luôn lấy bản mới nhất trong db theo id
+  const selectedMemberLive = useMemo(
+    () => (selectedMember === null ? null : (db.members.find((m) => m.id === selectedMember.id) ?? null)),
+    [selectedMember, db.members],
+  );
 
   /** Chọn người từ danh bạ → mở hồ sơ và đưa thẻ của người đó về giữa sơ đồ. */
   const openFromDirectory = (member: Member): void => {
@@ -184,19 +193,23 @@ export function TreeScreen(): ReactNode {
         />
       </div>
 
-      {selectedMember && (
+      {selectedMemberLive && (
         <MemberTreeDetailSheet
-          member={selectedMember}
+          member={selectedMemberLive}
           allMembers={db.members}
           relationships={db.relationships}
           activeMember={state.activeMember}
           onSetAsActiveMember={() => {
-            controller.selectActiveMember(selectedMember);
+            controller.selectActiveMember(selectedMemberLive);
+            setSelectedMember(null);
+          }}
+          onEdit={() => {
+            setEditingMember(selectedMemberLive);
             setSelectedMember(null);
           }}
           onAskAi={() => {
             setSelectedMember(null);
-            controller.askAiFromOtherTab(`Tìm ${selectedMember.fullName}`);
+            controller.askAiFromOtherTab(`Tìm ${selectedMemberLive.fullName}`);
           }}
           onDismiss={() => setSelectedMember(null)}
         />
@@ -208,6 +221,17 @@ export function TreeScreen(): ReactNode {
           onConfirmAdd={(input) => {
             controller.addMemberDirectly(input);
             setShowAddDialog(false);
+          }}
+        />
+      )}
+      {editingMember && (
+        <AddMemberDialog
+          existingMembers={db.members}
+          initialMember={editingMember}
+          onDismiss={() => setEditingMember(null)}
+          onConfirmAdd={(input) => {
+            controller.updateMemberDirectly(editingMember.id, input);
+            setEditingMember(null);
           }}
         />
       )}
@@ -678,6 +702,7 @@ function MemberTreeDetailSheet({
   relationships,
   activeMember,
   onSetAsActiveMember,
+  onEdit,
   onAskAi,
   onDismiss,
 }: {
@@ -686,6 +711,7 @@ function MemberTreeDetailSheet({
   relationships: Relationship[];
   activeMember: Member | null;
   onSetAsActiveMember: () => void;
+  onEdit: () => void;
   onAskAi: () => void;
   onDismiss: () => void;
 }): ReactNode {
@@ -741,6 +767,9 @@ function MemberTreeDetailSheet({
           </div>
         )}
 
+        <Button variant="outlined" block icon={<Pencil size={18} strokeWidth={2} aria-hidden />} onClick={onEdit} testId="tree_edit_member_btn">
+          Sửa hồ sơ
+        </Button>
         {!member.isDeceased && member.phone.trim() !== '' && (
           <div className={s.actionRow}>
             <Button icon={<Phone size={18} strokeWidth={2} aria-hidden />} onClick={() => dialPhone(member.phone)}>
@@ -789,25 +818,29 @@ function MemberTreeDetailSheet({
 
 function AddMemberDialog({
   existingMembers,
+  initialMember = null,
   onDismiss,
   onConfirmAdd,
 }: {
   existingMembers: Member[];
+  /** Có mặt = chế độ SỬA: form nạp sẵn dữ liệu cũ, ẩn phần gắn nhánh quan hệ (giữ nguyên quan hệ hiện có). */
+  initialMember?: Member | null;
   onDismiss: () => void;
   onConfirmAdd: (input: AddMemberInput) => void;
 }): ReactNode {
-  const [fullName, setFullName] = useState('');
-  const [aliasesText, setAliasesText] = useState('');
-  const [generationText, setGenerationText] = useState('5');
-  const [phone, setPhone] = useState('');
-  const [location, setLocation] = useState('Nghệ An');
-  const [occupation, setOccupation] = useState('');
-  const [isDeceased, setIsDeceased] = useState(false);
-  const [lunarDayText, setLunarDayText] = useState('15');
-  const [lunarMonthText, setLunarMonthText] = useState('7');
-  // Khởi tạo = thành viên sống đầu tiên (giống selectedParentId của Kotlin)
+  const editing = initialMember !== null;
+  const [fullName, setFullName] = useState(initialMember?.fullName ?? '');
+  const [aliasesText, setAliasesText] = useState(initialMember?.aliases.join(', ') ?? '');
+  const [generationText, setGenerationText] = useState(String(initialMember?.generation ?? 5));
+  const [phone, setPhone] = useState(initialMember?.phone ?? '');
+  const [location, setLocation] = useState(initialMember !== null ? initialMember.location : 'Nghệ An');
+  const [occupation, setOccupation] = useState(initialMember?.occupation ?? '');
+  const [isDeceased, setIsDeceased] = useState(initialMember?.isDeceased ?? false);
+  const [lunarDayText, setLunarDayText] = useState(String(initialMember?.memorialInfo?.lunarDay ?? 15));
+  const [lunarMonthText, setLunarMonthText] = useState(String(initialMember?.memorialInfo?.lunarMonth ?? 7));
+  // Khởi tạo = thành viên sống đầu tiên (giống selectedParentId của Kotlin); chế độ sửa không dùng
   const [relatedMemberId, setRelatedMemberId] = useState<string | null>(
-    existingMembers.find((m) => !m.isDeceased)?.id ?? null,
+    editing ? null : (existingMembers.find((m) => !m.isDeceased)?.id ?? null),
   );
   const [relationType, setRelationType] = useState<RelationType>('FATHER');
 
@@ -821,8 +854,8 @@ function AddMemberDialog({
     <Dialog
       open
       onClose={onDismiss}
-      title="Thêm thành viên vào Sơ đồ cây"
-      confirmText="Lưu vào gia phả"
+      title={editing ? `Sửa hồ sơ: ${initialMember.fullName}` : 'Thêm thành viên vào Sơ đồ cây'}
+      confirmText={editing ? 'Lưu thay đổi' : 'Lưu vào gia phả'}
       dismissText="Hủy"
       confirmDisabled={fullName.trim().length < 2}
       testId="tree_add_member_dialog"
@@ -880,25 +913,29 @@ function AddMemberDialog({
           />
         </div>
       )}
-      <p className={`t-label-large ${s.relationLabel}`}>Gắn nhánh quan hệ trên sơ đồ:</p>
-      <div className={s.chipRow}>
-        {RELATION_OPTIONS.map(([type, label]) => (
-          <FilterChip key={type} selected={relationType === type} onClick={() => setRelationType(type)}>
-            {label}
-          </FilterChip>
-        ))}
-      </div>
-      <div className={s.chipRow}>
-        {existingMembers.map((candidate) => (
-          <FilterChip
-            key={candidate.id}
-            selected={relatedMemberId === candidate.id}
-            onClick={() => setRelatedMemberId((current) => (current === candidate.id ? null : candidate.id))}
-          >
-            {`${candidate.fullName} (Đ${candidate.generation})`}
-          </FilterChip>
-        ))}
-      </div>
+      {!editing && (
+        <>
+          <p className={`t-label-large ${s.relationLabel}`}>Gắn nhánh quan hệ trên sơ đồ:</p>
+          <div className={s.chipRow}>
+            {RELATION_OPTIONS.map(([type, label]) => (
+              <FilterChip key={type} selected={relationType === type} onClick={() => setRelationType(type)}>
+                {label}
+              </FilterChip>
+            ))}
+          </div>
+          <div className={s.chipRow}>
+            {existingMembers.map((candidate) => (
+              <FilterChip
+                key={candidate.id}
+                selected={relatedMemberId === candidate.id}
+                onClick={() => setRelatedMemberId((current) => (current === candidate.id ? null : candidate.id))}
+              >
+                {`${candidate.fullName} (Đ${candidate.generation})`}
+              </FilterChip>
+            ))}
+          </div>
+        </>
+      )}
     </Dialog>
   );
 }
