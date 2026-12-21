@@ -38,7 +38,7 @@ export function ProfileSheet(): ReactNode {
   const contributionsStore = getContributionStore();
   const waitingReview = useStore(contributionsStore, (list) => list.filter((c) => c.status === 'PENDING').length);
 
-  const [showEmailForm, setShowEmailForm] = useState(false);
+  const [showEmailForm, setShowEmailForm] = useState(true);
   const [nameInput, setNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');

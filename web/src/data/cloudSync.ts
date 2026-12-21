@@ -34,6 +34,7 @@ import {
   initialRelationships,
   initialSupportRequests,
   initialTetSchedules,
+  SAMPLE_SEED_IDS,
 } from '../domain/seed';
 import { fail, ok, type Result } from '../lib/utils';
 import { createAbpApiAdapter } from './abpApiAdapter';
@@ -74,14 +75,6 @@ const idOrDocId = (v: unknown, docId: string): string => nonBlank(asString(v)) ?
 
 const RSVP_STATUSES: readonly RsvpStatus[] = ['JOINED', 'DECLINED'];
 const SUPPORT_STATUSES: readonly SupportStatus[] = ['OPEN', 'RESOLVED'];
-
-const SAMPLE_SEED_IDS: Record<Collection, ReadonlySet<string>> = {
-  members: new Set(initialMembers().map((x) => x.id)),
-  relationships: new Set(initialRelationships().map((x) => x.id)),
-  tetSchedules: new Set(initialTetSchedules().map((x) => x.id)),
-  supportRequests: new Set(initialSupportRequests().map((x) => x.id)),
-  knowledge: new Set(initialNgoTocKnowledge().map((x) => x.id)),
-};
 
 /**
  * Bộ chuyển đổi thuần giữa Domain Models và Map Firestore — port NGUYÊN FirestoreClanMappers.kt.
@@ -350,6 +343,11 @@ export function createCloudSync(
     if (compare) merged.sort(compare);
     const patch: Partial<ClanDb> = {};
     (patch as Record<Collection, unknown>)[key] = merged;
+    if (key === 'members' && hasNonSeedRemote) {
+      const currentDb = repo.db.get();
+      patch.tetSchedules = currentDb.tetSchedules.filter((t) => !SAMPLE_SEED_IDS.tetSchedules.has(t.id));
+      patch.supportRequests = currentDb.supportRequests.filter((s) => !SAMPLE_SEED_IDS.supportRequests.has(s.id));
+    }
     repo.db.set(patch);
     // Persist dữ liệu đã merge xuống localStorage (một lần cuối mỗi lô)
     repo.persist?.();

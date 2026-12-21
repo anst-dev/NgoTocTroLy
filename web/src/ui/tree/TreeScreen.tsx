@@ -157,14 +157,48 @@ export function TreeScreen(): ReactNode {
           data-testid="tree_pane"
         >
           {displayMode === 'DIAGRAM' ? (
-            <TreeCanvas
-              layout={layout}
-              activeMemberId={state.activeMember?.id ?? null}
-              highlightedIds={highlightedIds}
-              focusRequest={focusRequest}
-              hidden={treeHidden}
-              onNodeClicked={setSelectedMember}
-            />
+            db.members.length === 0 ? (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 16,
+                  height: '100%',
+                  minHeight: 280,
+                  padding: 24,
+                  textAlign: 'center',
+                }}
+              >
+                {state.auth.isFirebaseConfigured && !state.auth.isSignedIn ? (
+                  <>
+                    <p className="t-body-large" style={{ maxWidth: 420 }}>
+                      Chưa có dữ liệu gia phả trên thiết bị. Vui lòng đăng nhập tài khoản Họ Ngô để tải sơ đồ gia phả thật từ máy chủ.
+                    </p>
+                    <Button
+                      testId="tree_empty_login_btn"
+                      onClick={() => controller.setProfileSheetVisible(true)}
+                    >
+                      Đăng nhập ngay
+                    </Button>
+                  </>
+                ) : (
+                  <p className="t-body-large" style={{ maxWidth: 420 }}>
+                    Chưa có thành viên nào trong sổ gia phả. Bấm nút + để thêm thành viên đầu tiên.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <TreeCanvas
+                layout={layout}
+                activeMemberId={state.activeMember?.id ?? null}
+                highlightedIds={highlightedIds}
+                focusRequest={focusRequest}
+                hidden={treeHidden}
+                onNodeClicked={setSelectedMember}
+              />
+            )
           ) : (
             <GenerationalMemberList
               members={db.members}

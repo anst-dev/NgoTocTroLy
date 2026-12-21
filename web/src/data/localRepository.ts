@@ -22,6 +22,7 @@ import {
   initialRelationships,
   initialSupportRequests,
   initialTetSchedules,
+  SAMPLE_SEED_IDS,
 } from '../domain/seed';
 import { CATEGORY_LABEL } from '../domain/types';
 import type {
@@ -61,8 +62,27 @@ function sortDb(db: ClanDb): ClanDb {
   };
 }
 
-/** ensureSeeded của Kotlin: đọc JSON đã lưu (lỗi → bỏ); bảng trống → nạp seed tương ứng. */
-function loadDb(storage: Storage | null): ClanDb {
+/** Loại bỏ toàn bộ dữ liệu gia phả mẫu (giữ lại tri thức công khai Tầng 1 ngotoc.vn). */
+function stripSampleSeedData(db: ClanDb): { db: ClanDb; changed: boolean } {
+  const members = db.members.filter((m) => !SAMPLE_SEED_IDS.members.has(m.id));
+  const relationships = db.relationships.filter(
+    (r) =>
+      !SAMPLE_SEED_IDS.relationships.has(r.id) &&
+      !SAMPLE_SEED_IDS.members.has(r.fromMemberId) &&
+      !SAMPLE_SEED_IDS.members.has(r.toMemberId),
+  );
+  const tetSchedules = db.tetSchedules.filter((t) => !SAMPLE_SEED_IDS.tetSchedules.has(t.id));
+  const supportRequests = db.supportRequests.filter((s) => !SAMPLE_SEED_IDS.supportRequests.has(s.id));
+  const changed =
+    members.length !== db.members.length ||
+    relationships.length !== db.relationships.length ||
+    tetSchedules.length !== db.tetSchedules.length ||
+    supportRequests.length !== db.supportRequests.length;
+  return { db: { ...db, members, relationships, tetSchedules, supportRequests }, changed };
+}
+
+/** ensureSeeded của Kotlin: đọc JSON đã lưu (lỗi → bỏ); tự dọn dữ liệu mẫu khi có dữ liệu thật hoặc nối ABP. */
+function loadDb(storage: Storage | null, seedSampleData: boolean): ClanDb {
   let saved: Partial<ClanDb> | null = null;
   try {
     const raw = storage?.getItem(STORAGE_KEYS.db);
@@ -70,14 +90,28 @@ function loadDb(storage: Storage | null): ClanDb {
   } catch {
     saved = null;
   }
-  const db: ClanDb = {
+  let db: ClanDb = {
     members: saved?.members ?? [],
     relationships: saved?.relationships ?? [],
     tetSchedules: saved?.tetSchedules ?? [],
     supportRequests: saved?.supportRequests ?? [],
     knowledge: saved?.knowledge ?? [],
   };
-  if (db.members.length === 0) {
+  const hasRealLocalData =
+    db.members.some((m) => !SAMPLE_SEED_IDS.members.has(m.id)) ||
+    db.relationships.some((r) => !SAMPLE_SEED_IDS.relationships.has(r.id));
+
+  if (!seedSampleData || hasRealLocalData) {
+    const cleaned = stripSampleSeedData(db);
+    db = cleaned.db;
+    if (cleaned.changed && storage) {
+      try {
+        storage.setItem(STORAGE_KEYS.db, JSON.stringify(sortDb(db)));
+      } catch {
+        // Ignored — hết quota / chế độ riêng tư
+      }
+    }
+  } else if (db.members.length === 0) {
     db.members = initialMembers();
     db.relationships = initialRelationships();
     db.tetSchedules = initialTetSchedules();
@@ -87,8 +121,12 @@ function loadDb(storage: Storage | null): ClanDb {
   return sortDb(db);
 }
 
-export function createLocalRepository(storage: Storage | null = safeLocalStorage()): ClanRepository {
-  const db: Store<ClanDb> = createStore<ClanDb>(loadDb(storage));
+export function createLocalRepository(
+  storage: Storage | null = safeLocalStorage(),
+  opts?: { seedSampleData?: boolean },
+): ClanRepository {
+  const seedSampleData = opts?.seedSampleData ?? true;
+  const db: Store<ClanDb> = createStore<ClanDb>(loadDb(storage, seedSampleData));
 
   const persist = (): void => {
     try {

@@ -4,6 +4,7 @@
  */
 import { convertSolar2Lunar, todaySolarVietnam } from './lunarCalendar';
 import type {
+  Collection,
   KnowledgeCategory,
   Member,
   MemorialInfo,
@@ -339,3 +340,12 @@ export function initialNgoTocKnowledge(): NgoTocKnowledge[] {
     ),
   ];
 }
+
+/** Tập ID dữ liệu mẫu để tự loại bỏ sạch khi có dữ liệu thật hoặc chạy chế độ nối backend ABP. */
+export const SAMPLE_SEED_IDS: Record<Collection, ReadonlySet<string>> = {
+  members: new Set(initialMembers().map((x) => x.id)),
+  relationships: new Set(initialRelationships().map((x) => x.id)),
+  tetSchedules: new Set(initialTetSchedules().map((x) => x.id)),
+  supportRequests: new Set(initialSupportRequests().map((x) => x.id)),
+  knowledge: new Set(initialNgoTocKnowledge().map((x) => x.id)),
+};

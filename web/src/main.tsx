@@ -18,7 +18,8 @@ import { getFirebaseApp } from './data/firebaseApp';
 import { createLocalRepository } from './data/localRepository';
 import App from './App';
 
-const repo = createLocalRepository();
+// Khi đã cấu hình backend ABP → không nạp gia phả mẫu và tự dọn cache mẫu cũ trong localStorage.
+const repo = createLocalRepository(undefined, { seedSampleData: !isAbpApiConfigured });
 // Backend ABP (OpenIddict Bearer token cross-origin hoặc cookie same-origin) khi cấu hình; không thì NoOp.
 const authRepo = isAbpApiConfigured ? createAbpAuth(backendConfig.apiBaseUrl) : createNoOpAuth();
 const cloud = createCloudSync(repo, { getUid: () => authRepo.auth.get().uid });

@@ -133,3 +133,55 @@ describe('upsertMember — chèn đúng vị trí sau khi sort lại', () => {
     expect(() => JSON.parse(localStorage.getItem(STORAGE_KEYS.db) ?? '')).not.toThrow();
   });
 });
+
+describe('seedSampleData & tự dọn dữ liệu mẫu bị trộn lẫn', () => {
+  it('seedSampleData: false khởi tạo rỗng members/relationships/tet/support, giữ 5 tri thức ngotoc.vn', () => {
+    const db = createLocalRepository(localStorage, { seedSampleData: false }).db.get();
+    expect(db.members).toHaveLength(0);
+    expect(db.relationships).toHaveLength(0);
+    expect(db.tetSchedules).toHaveLength(0);
+    expect(db.supportRequests).toHaveLength(0);
+    expect(db.knowledge).toHaveLength(5);
+  });
+
+  it.each([false, true])(
+    'localStorage trộn dữ liệu thật (m_ngo_sy_*) + mẫu (m_cu_to, r1) → tự xóa sạch mẫu & ghi đè localStorage (seedSampleData=%s)',
+    (seedSampleData) => {
+      localStorage.setItem(
+        STORAGE_KEYS.db,
+        JSON.stringify({
+          members: [
+            { id: 'm_cu_to', fullName: 'Ngô Đình Khôi', aliases: [], generation: 1, isDeceased: true, avatarUrl: '', phone: '', zaloLink: '', location: '', occupation: '', mentorTags: [], isMentorAvailable: false, memorialInfo: null },
+            { id: 'm_ong_noi', fullName: 'Ngô Văn Phúc', aliases: [], generation: 2, isDeceased: true, avatarUrl: '', phone: '', zaloLink: '', location: '', occupation: '', mentorTags: [], isMentorAvailable: false, memorialInfo: null },
+            { id: 'm_anh_minh', fullName: 'Ngô Đức Minh', aliases: [], generation: 4, isDeceased: false, avatarUrl: '', phone: '', zaloLink: '', location: '', occupation: '', mentorTags: [], isMentorAvailable: false, memorialInfo: null },
+            { id: 'm_ngo_sy_nhuong', fullName: 'Ngô Sỹ Nhường', aliases: [], generation: 1, isDeceased: false, avatarUrl: '', phone: '', zaloLink: '', location: '', occupation: '', mentorTags: [], isMentorAvailable: false, memorialInfo: null },
+            { id: 'm_ngo_sy_binh', fullName: 'Ngô Sỹ Bình', aliases: [], generation: 2, isDeceased: false, avatarUrl: '', phone: '', zaloLink: '', location: '', occupation: '', mentorTags: [], isMentorAvailable: false, memorialInfo: null },
+          ],
+          relationships: [
+            { id: 'r1', fromMemberId: 'm_ong_noi', toMemberId: 'm_cu_to', relationType: 'FATHER' },
+            { id: 'r_binh_nhuong', fromMemberId: 'm_ngo_sy_binh', toMemberId: 'm_ngo_sy_nhuong', relationType: 'FATHER' },
+            { id: 'r_mixed', fromMemberId: 'm_ngo_sy_binh', toMemberId: 'm_cu_to', relationType: 'FATHER' },
+          ],
+          tetSchedules: [{ id: 'tet_mung1', title: 'Mẫu', startTimeIso: '', stops: [], leaderName: '', participants: [] }],
+          supportRequests: [{ id: 'sup_1', title: 'Mẫu', description: '', visibility: 'ALL_CLAN', status: 'OPEN', createdBy: '', createdByName: '', createdAtMillis: 1 }],
+          knowledge: [],
+        }),
+      );
+
+      const repo = createLocalRepository(localStorage, { seedSampleData });
+      const db = repo.db.get();
+      expect(db.members.map((m) => m.id)).toEqual(['m_ngo_sy_nhuong', 'm_ngo_sy_binh']);
+      expect(db.relationships.map((r) => r.id)).toEqual(['r_binh_nhuong']);
+      expect(db.tetSchedules).toHaveLength(0);
+      expect(db.supportRequests).toHaveLength(0);
+      expect(db.knowledge).toHaveLength(5);
+
+      const persisted = JSON.parse(localStorage.getItem(STORAGE_KEYS.db) ?? '{}') as {
+        members: Array<{ id: string }>;
+        relationships: Array<{ id: string }>;
+      };
+      expect(persisted.members.map((m) => m.id)).toEqual(['m_ngo_sy_nhuong', 'm_ngo_sy_binh']);
+      expect(persisted.relationships.map((r) => r.id)).toEqual(['r_binh_nhuong']);
+    },
+  );
+});

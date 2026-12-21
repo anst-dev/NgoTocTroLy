@@ -249,4 +249,27 @@ describe('Sơ đồ Gia phả (TreeScreen)', () => {
       if (originalHeight) Object.defineProperty(proto, 'clientHeight', originalHeight);
     }
   });
+
+  it('Khi members rỗng và backend đã cấu hình nhưng chưa đăng nhập → hiện nút "Đăng nhập ngay" mở ProfileSheet', () => {
+    const { controller } = renderTree(undefined, {
+      auth: {
+        isFirebaseConfigured: true,
+        isSignedIn: false,
+        uid: null,
+        email: null,
+        displayName: null,
+        role: 'MEMBER',
+        isBusy: false,
+        errorMessage: null,
+      },
+    });
+    act(() => {
+      controller.repo.db.set({ members: [], relationships: [] });
+    });
+
+    const loginBtn = screen.getByTestId('tree_empty_login_btn');
+    expect(loginBtn).toHaveTextContent('Đăng nhập ngay');
+    fireEvent.click(loginBtn);
+    expect(controller.setProfileSheetVisible).toHaveBeenCalledWith(true);
+  });
 });
