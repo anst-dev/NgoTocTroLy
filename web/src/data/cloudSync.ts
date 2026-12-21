@@ -33,7 +33,8 @@ import {
   initialTetSchedules,
 } from '../domain/seed';
 import { fail, ok, type Result } from '../lib/utils';
-import { createFirestoreAdapter, getFirebaseApp, isFirebaseConfigured } from './firebaseApp';
+import { createCloudAdapter, isCloudConfigured } from './cloudAdapter';
+import { getFirebaseApp } from './firebaseApp';
 import { contributionToMap, docToContribution, CONTRIBUTIONS_COLLECTION } from './contributionCloud';
 import { getContributionStore, mergeFromCloud } from './contributionStore';
 
@@ -308,9 +309,7 @@ export function createCloudSync(
   const resolveFirestore = (): Promise<FirestoreLike | null> => {
     if (injected) return Promise.resolve(firestoreRef);
     if (!adapterPromise) {
-      adapterPromise = getFirebaseApp()
-        .then((app) => (app ? createFirestoreAdapter(app) : null))
-        .catch(() => null);
+      adapterPromise = createCloudAdapter().catch(() => null);
     }
     return adapterPromise;
   };
@@ -498,7 +497,7 @@ export function createCloudSync(
 
   return {
     get isConfigured(): boolean {
-      return injected ? firestoreRef !== null : isFirebaseConfigured;
+      return injected ? firestoreRef !== null : isCloudConfigured();
     },
     start,
     stop,
