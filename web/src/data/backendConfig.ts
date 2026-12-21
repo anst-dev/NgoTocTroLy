@@ -21,5 +21,5 @@ export const isSupabaseConfigured: boolean = !!(
   backendConfig.supabaseAnonKey
 );
 
-/** Đã cấu hình backend ABP (chỉ dùng cho các tính năng gọi REST/SignalR của BE). */
-export const isAbpConfigured: boolean = !!backendConfig.apiBaseUrl;
+/** Đã cấu hình backend ABP → cloudAdapter probe /api/app/cloud-document rồi mới chọn adapter ABP. */
+export const isAbpApiConfigured: boolean = !!backendConfig.apiBaseUrl;
