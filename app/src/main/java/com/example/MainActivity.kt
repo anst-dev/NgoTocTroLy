@@ -11,9 +11,12 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ai.AiRepository
+import com.example.data.ai.DynamicProviderAiRepository
 import com.example.data.ai.FirebaseGeminiAiRepository
 import com.example.data.ai.GenealogyTextAnalyzer
+import com.example.data.ai.OpenAiCompatibleClient
 import com.example.data.ai.PlaceholderClanAiRepository
+import com.example.data.ai.SecurePrefsAiProviderConfigStore
 import com.example.data.ai.SharedPrefsAiUsageGuard
 import com.example.data.auth.ClanAuthRepository
 import com.example.data.auth.FirebaseClanAuthRepository
@@ -105,7 +108,9 @@ class MainActivity : ComponentActivity() {
         } else {
             NoOpClanAuthRepository()
         }
-        val aiRepository: AiRepository = if (isFirebaseReady) {
+        val aiConfigStore = SecurePrefsAiProviderConfigStore(applicationContext)
+        val externalAiClient = OpenAiCompatibleClient()
+        val baseAiRepository: AiRepository = if (isFirebaseReady) {
             FirebaseGeminiAiRepository(
                 clanRepository = clanRepository,
                 usageGuard = SharedPrefsAiUsageGuard(applicationContext)
@@ -113,7 +118,17 @@ class MainActivity : ComponentActivity() {
         } else {
             PlaceholderClanAiRepository(clanRepository)
         }
-        val genealogyTextAnalyzer = GenealogyTextAnalyzer(isFirebaseReady = isFirebaseReady)
+        val aiRepository: AiRepository = DynamicProviderAiRepository(
+            delegate = baseAiRepository,
+            clanRepository = clanRepository,
+            configStore = aiConfigStore,
+            client = externalAiClient
+        )
+        val genealogyTextAnalyzer = GenealogyTextAnalyzer(
+            isFirebaseReady = isFirebaseReady,
+            configStore = aiConfigStore,
+            externalClient = externalAiClient
+        )
 
         val voiceRecorderManager = VoiceRecorderManager(applicationContext)
         val ttsManager = VietnameseTtsManager(applicationContext)
@@ -126,6 +141,8 @@ class MainActivity : ComponentActivity() {
             voiceRecorderManager = voiceRecorderManager,
             ttsManager = ttsManager,
             authRepository = authRepository,
+            aiConfigStore = aiConfigStore,
+            externalAiClient = externalAiClient,
             genealogyTextAnalyzer = genealogyTextAnalyzer,
             userPrefs = userPrefs
         )

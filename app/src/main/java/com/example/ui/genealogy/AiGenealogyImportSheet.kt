@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
@@ -42,6 +43,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -96,6 +98,8 @@ private val SAMPLE_PROMPTS = listOf(
 @Composable
 fun AiGenealogyImportSheet(
     state: AiGenealogyUiState,
+    activeModelLabel: String = "Mặc định của ứng dụng",
+    onOpenAiProviderSettings: (() -> Unit)? = null,
     onAnalyzeText: (String) -> Unit,
     onToggleSuggestion: (String) -> Unit,
     onChangeSuggestionSide: (String, LineageSide) -> Unit,
@@ -139,6 +143,43 @@ fun AiGenealogyImportSheet(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            // Hiển thị model AI đang dùng & lối tắt gắn API Key ngoài
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Key,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Model: $activeModelLabel",
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (onOpenAiProviderSettings != null) {
+                        TextButton(
+                            onClick = onOpenAiProviderSettings,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("genealogy_open_ai_provider_btn")
+                        ) {
+                            Text("Đổi API Key")
+                        }
+                    }
                 }
             }
 

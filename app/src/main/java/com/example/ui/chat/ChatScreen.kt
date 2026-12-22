@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.StopCircle
 import androidx.compose.material.icons.filled.TempleBuddhist
 import androidx.compose.material.icons.filled.VolumeOff
@@ -46,6 +47,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -70,6 +72,7 @@ import com.example.domain.model.RichCardPayload
 import com.example.ui.chat.components.ProfileAdminSheet
 import com.example.ui.chat.components.RichCardRenderer
 import com.example.ui.chat.components.VoiceChatBottomBar
+import com.example.ui.settings.AiProviderConfigSheet
 import kotlinx.coroutines.launch
 
 @Composable
@@ -119,6 +122,8 @@ fun ChatScreen(
             knowledgeCount = uiState.knowledgeCount,
             authState = uiState.authState,
             isCloudGeminiConnected = uiState.isCloudGeminiConnected,
+            externalAiConfig = uiState.externalAiConfig,
+            onOpenAiProviderSettings = { viewModel.setAiProviderSheetVisible(true) },
             onSelectActiveMember = viewModel::selectActiveMember,
             onToggleLargeText = viewModel::toggleLargeTextMode,
             onToggleAdminOrElder = viewModel::toggleAdminOrElder,
@@ -132,6 +137,18 @@ fun ChatScreen(
                 viewModel.sendTextQuery(prompt)
             },
             onDismiss = { viewModel.setProfileSheetVisible(false) }
+        )
+    }
+
+    if (uiState.showAiProviderSheet) {
+        AiProviderConfigSheet(
+            currentConfig = uiState.externalAiConfig,
+            connectionTestState = uiState.aiConnectionTestState,
+            onTestConnection = viewModel::testExternalAiConnection,
+            onSaveConfig = { viewModel.saveExternalAiConfig(it) },
+            onResetToDefault = viewModel::resetExternalAiConfig,
+            onClearTestState = viewModel::clearAiConnectionTestState,
+            onDismiss = { viewModel.setAiProviderSheetVisible(false) }
         )
     }
 }
@@ -195,14 +212,25 @@ fun ChatPaneContent(
                     .fillMaxSize()
                     .widthIn(max = 680.dp)
             ) {
-                // Thông báo minh bạch về chế độ AI mẫu (khi chưa bật Firebase AI Logic)
-                AnimatedVisibility(visible = !uiState.isCloudGeminiConnected && uiState.showAiNoticeBanner) {
-                    AiPlaceholderNoticeBanner(
-                        onDismiss = viewModel::dismissAiNoticeBanner,
+                // Thanh trạng thái Model AI ngoài hoặc thông báo gắn API Key
+                if (uiState.externalAiConfig.isExternalActive) {
+                    ActiveExternalAiBanner(
+                        statusLabel = uiState.externalAiConfig.statusLabel,
+                        onOpenSettings = { viewModel.setAiProviderSheetVisible(true) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     )
+                } else {
+                    AnimatedVisibility(visible = !uiState.isCloudGeminiConnected && uiState.showAiNoticeBanner) {
+                        AiPlaceholderNoticeBanner(
+                            onOpenAiSettings = { viewModel.setAiProviderSheetVisible(true) },
+                            onDismiss = viewModel::dismissAiNoticeBanner,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
                 }
 
                 LazyColumn(
@@ -388,7 +416,53 @@ private fun NgoTocTopBar(
 }
 
 @Composable
+private fun ActiveExternalAiBanner(
+    statusLabel: String,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.testTag("active_external_ai_banner"),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Key,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "AI đang dùng: $statusLabel",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("chat_change_ai_provider_btn")
+            ) {
+                Text("Đổi model")
+            }
+        }
+    }
+}
+
+@Composable
 private fun AiPlaceholderNoticeBanner(
+    onOpenAiSettings: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -398,44 +472,62 @@ private fun AiPlaceholderNoticeBanner(
         shape = MaterialTheme.shapes.small,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(start = 12.dp, top = 8.dp, bottom = 6.dp, end = 4.dp)
         ) {
-            Icon(
-                imageVector = Icons.Filled.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.ai_placeholder_notice_title),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = stringResource(R.string.ai_placeholder_notice_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .size(48.dp)
-                    .testTag("dismiss_ai_notice_button")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = "Đóng thông báo",
+                    imageVector = Icons.Filled.Info,
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ai_placeholder_notice_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = stringResource(R.string.ai_placeholder_notice_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                }
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("dismiss_ai_notice_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Đóng thông báo",
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            TextButton(
+                onClick = onOpenAiSettings,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("banner_open_ai_provider_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Key,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Gắn API Key ngoài (OpenAI / Gemini / Claude / OpenAI-Compatible)")
             }
         }
     }

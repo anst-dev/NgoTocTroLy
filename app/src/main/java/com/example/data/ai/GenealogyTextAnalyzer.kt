@@ -82,7 +82,9 @@ sealed interface AiGenealogyUiState {
 class GenealogyTextAnalyzer(
     private val isFirebaseReady: Boolean = true,
     private val primaryModelName: String = PRIMARY_MODEL,
-    private val fallbackModelName: String = FALLBACK_MODEL
+    private val fallbackModelName: String = FALLBACK_MODEL,
+    private val configStore: AiProviderConfigStore? = null,
+    private val externalClient: OpenAiCompatibleClient = OpenAiCompatibleClient()
 ) {
 
     suspend fun analyzeText(
@@ -94,12 +96,48 @@ class GenealogyTextAnalyzer(
         if (cleanInput.length < 4) {
             return Result.failure(IllegalArgumentException("Vui lòng nhập nội dung mô tả chi tiết hơn để AI phân tích."))
         }
+
+        val prompt = buildPrompt(cleanInput, existingMembers, activeMember)
+
+        // Ưu tiên 1: Model & API Key ngoài do người dùng cấu hình (OpenAI, Gemini Key, Claude, OpenRouter, Groq, DeepSeek, OpenAI-Compatible)
+        val externalConfig = configStore?.getConfig()?.takeIf { it.isExternalActive }
+        if (externalConfig != null) {
+            val externalRes = externalClient.completeChat(
+                config = externalConfig,
+                systemPrompt = EXTERNAL_JSON_SYSTEM_INSTRUCTION,
+                userPrompt = prompt,
+                expectJsonObject = true,
+                temperature = 0.2,
+                maxTokens = 3072
+            )
+            return externalRes.fold(
+                onSuccess = { rawJson ->
+                    runCatching {
+                        parseStructuredResponse(extractJsonPayload(rawJson), existingMembers).copy(
+                            modelUsed = "${externalConfig.preset.shortName} • ${externalConfig.effectiveModelId}",
+                            isLocalFallback = false
+                        )
+                    }.recoverCatching { parseErr ->
+                        throw IllegalStateException(
+                            "Model ${externalConfig.effectiveModelId} trả về dữ liệu chưa đúng cấu trúc JSON (${parseErr.localizedMessage ?: "lỗi định dạng"}). Hãy thử lại hoặc đổi model khác."
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    Result.failure(
+                        IllegalStateException(
+                            "Không thể phân tích bằng ${externalConfig.preset.shortName} (${externalConfig.effectiveModelId}): ${err.localizedMessage ?: "Lỗi kết nối"}"
+                        )
+                    )
+                }
+            )
+        }
+
         if (!isFirebaseReady) {
             val localResult = parseLocalVietnameseText(cleanInput, existingMembers, activeMember)
             return Result.success(localResult)
         }
 
-        val prompt = buildPrompt(cleanInput, existingMembers, activeMember)
         val attempts = listOf(
             ModelAttempt(primaryModelName, ThinkingLevel.LOW, PRIMARY_TIMEOUT_MS),
             ModelAttempt(fallbackModelName, ThinkingLevel.MINIMAL, FALLBACK_TIMEOUT_MS)
@@ -190,6 +228,54 @@ Quy tắc bắt buộc:
    - Nếu `full_name` là VỢ hoặc CHỒNG của `related_member_name`: dùng "SPOUSE".
 5. Không bịa đặt số điện thoại, ngày giỗ hoặc thông tin không có trong văn bản. Nếu không có trường nào thì để chuỗi rỗng hoặc 0.
 """
+
+        private val EXTERNAL_JSON_SYSTEM_INSTRUCTION = """
+$SYSTEM_INSTRUCTION
+
+ĐỊNH DẠNG ĐẦU RA BẮT BUỘC:
+Chỉ trả về DUY NHẤT 1 đối tượng JSON hợp lệ (không giải thích thêm bên ngoài JSON) đúng theo khung sau:
+{
+  "summary": "Tóm tắt 1 câu tiếng Việt",
+  "suggestions": [
+    {
+      "action_type": "ADD_MEMBER | UPDATE_MEMBER | ADD_RELATIONSHIP | ADD_MEMORIAL",
+      "full_name": "Họ tên đầy đủ",
+      "aliases": ["Tên ở nhà"],
+      "generation": 0,
+      "lineage_side": "PATERNAL | MATERNAL | IN_LAW",
+      "phone": "",
+      "facebook_url": "",
+      "messenger_url": "",
+      "location": "",
+      "occupation": "",
+      "is_deceased": false,
+      "lunar_day": 0,
+      "lunar_month": 0,
+      "is_leap_month": false,
+      "biography": "",
+      "related_member_name": "",
+      "relation_to_anchor": "NONE | CHILD | FATHER | MOTHER | SPOUSE",
+      "note": "Giải thích ngắn gọn dễ hiểu cho người lớn tuổi"
+    }
+  ]
+}
+""".trimIndent()
+
+        fun extractJsonPayload(rawOutput: String): String {
+            val cleaned = rawOutput
+                .trim()
+                .removePrefix("```json")
+                .removePrefix("```")
+                .removeSuffix("```")
+                .trim()
+            val startIdx = cleaned.indexOf('{')
+            val endIdx = cleaned.lastIndexOf('}')
+            return if (startIdx >= 0 && endIdx > startIdx) {
+                cleaned.substring(startIdx, endIdx + 1)
+            } else {
+                cleaned
+            }
+        }
 
         fun buildExtractionSchema(): Schema {
             val suggestionSchema = Schema.obj(

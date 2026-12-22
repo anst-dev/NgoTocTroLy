@@ -75,6 +75,7 @@ import com.example.ui.genealogy.AiGenealogyImportSheet
 import com.example.ui.genealogy.PhoneContactLinkSheet
 import com.example.ui.senior.SeniorContactsScreen
 import com.example.ui.senior.SeniorMemorialsScreen
+import com.example.ui.settings.AiProviderConfigSheet
 import com.example.ui.tree.FamilyTreeScreen
 
 private data class NavTabSpec(
@@ -406,10 +407,12 @@ fun NgoTocAppShell(
             knowledgeCount = uiState.knowledgeCount,
             authState = uiState.authState,
             isCloudGeminiConnected = uiState.isCloudGeminiConnected,
+            externalAiConfig = uiState.externalAiConfig,
             onSelectUiMode = viewModel::setUiMode,
             onToggleHideDeceased = viewModel::toggleHideDeceasedInContacts,
             onOpenAiGenealogyImport = { viewModel.setAiGenealogySheetVisible(true) },
             onOpenPhoneContactLinker = { viewModel.setPhoneContactLinkSheetVisible(true) },
+            onOpenAiProviderSettings = { viewModel.setAiProviderSheetVisible(true) },
             onSelectActiveMember = viewModel::selectActiveMember,
             onToggleLargeText = viewModel::toggleLargeTextMode,
             onToggleAdminOrElder = viewModel::toggleAdminOrElder,
@@ -431,9 +434,32 @@ fun NgoTocAppShell(
         )
     }
 
+    if (uiState.showAiProviderSheet) {
+        AiProviderConfigSheet(
+            currentConfig = uiState.externalAiConfig,
+            connectionTestState = uiState.aiConnectionTestState,
+            onTestConnection = viewModel::testExternalAiConnection,
+            onSaveConfig = { viewModel.saveExternalAiConfig(it) },
+            onResetToDefault = viewModel::resetExternalAiConfig,
+            onClearTestState = viewModel::clearAiConnectionTestState,
+            onDismiss = { viewModel.setAiProviderSheetVisible(false) }
+        )
+    }
+
     if (uiState.showAiGenealogySheet) {
         AiGenealogyImportSheet(
             state = uiState.aiGenealogyState,
+            activeModelLabel = if (uiState.externalAiConfig.isExternalActive) {
+                uiState.externalAiConfig.statusLabel
+            } else if (uiState.isCloudGeminiConnected) {
+                "Firebase Gemini"
+            } else {
+                "Phân tích cục bộ (Mặc định)"
+            },
+            onOpenAiProviderSettings = {
+                viewModel.setAiGenealogySheetVisible(false)
+                viewModel.setAiProviderSheetVisible(true)
+            },
             onAnalyzeText = viewModel::analyzeGenealogyFreeText,
             onToggleSuggestion = viewModel::toggleAiGenealogySuggestion,
             onChangeSuggestionSide = viewModel::updateAiGenealogySuggestionSide,

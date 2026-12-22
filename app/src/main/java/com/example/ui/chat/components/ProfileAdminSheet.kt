@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.GroupAdd
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Storage
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.ai.ExternalAiConfig
 import com.example.data.auth.ClanAuthState
 import com.example.domain.model.AppUiMode
 import com.example.domain.model.Member
@@ -71,10 +73,12 @@ fun ProfileAdminSheet(
     knowledgeCount: Int,
     authState: ClanAuthState = ClanAuthState(),
     isCloudGeminiConnected: Boolean = false,
+    externalAiConfig: ExternalAiConfig = ExternalAiConfig.DEFAULT,
     onSelectUiMode: (AppUiMode) -> Unit = {},
     onToggleHideDeceased: () -> Unit = {},
     onOpenAiGenealogyImport: () -> Unit = {},
     onOpenPhoneContactLinker: () -> Unit = {},
+    onOpenAiProviderSettings: () -> Unit = {},
     onSelectActiveMember: (Member) -> Unit,
     onToggleLargeText: () -> Unit,
     onToggleAdminOrElder: () -> Unit,
@@ -326,6 +330,75 @@ fun ProfileAdminSheet(
                         .testTag("sheet_open_phone_contacts_btn")
                 ) {
                     Text("Đọc danh bạ điện thoại nối vào cây")
+                }
+
+                // Cấu hình Model AI & API Key ngoài (OpenAI, Gemini Key, Claude, OpenRouter, Groq, DeepSeek, OpenAI-Compatible)
+                Surface(
+                    color = if (externalAiConfig.isExternalActive) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (externalAiConfig.isExternalActive) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.Key,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Model AI & API Key ngoài",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (externalAiConfig.isExternalActive) {
+                                        "Đang dùng: ${externalAiConfig.statusLabel} (${externalAiConfig.maskedApiKey})"
+                                    } else {
+                                        "Hỗ trợ OpenAI, Gemini Key, Claude, OpenRouter, Groq, DeepSeek & chuẩn OpenAI-Compatible."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenAiProviderSettings()
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("sheet_open_ai_provider_btn")
+                        ) {
+                            Text(
+                                if (externalAiConfig.isExternalActive) {
+                                    "Đổi Model / Sửa API Key ngoài"
+                                } else {
+                                    "Gắn API Key / OpenAI-Compatible"
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -621,10 +694,13 @@ fun ProfileAdminSheet(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isCloudGeminiConnected) {
-                                "Gemini AI trực tuyến: Đã bật Firebase AI Logic (Gemini 4 Hydrogen)"
-                            } else {
-                                "Gemini AI trực tuyến: Đang dùng chế độ mẫu (cần bật Firebase AI Logic)"
+                            text = when {
+                                externalAiConfig.isExternalActive ->
+                                    "Model AI ngoài đang bật: ${externalAiConfig.statusLabel}"
+                                isCloudGeminiConnected ->
+                                    "Gemini AI trực tuyến: Đã bật Firebase AI Logic"
+                                else ->
+                                    "AI mặc định: Cục bộ (có thể gắn API Key ngoài ở mục trên)"
                             },
                             style = MaterialTheme.typography.bodySmall
                         )

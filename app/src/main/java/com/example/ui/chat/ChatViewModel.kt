@@ -4,11 +4,17 @@ import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.ai.AiConnectionTestState
 import com.example.data.ai.AiGenealogyUiState
+import com.example.data.ai.AiProviderConfigStore
 import com.example.data.ai.AiRepository
+import com.example.data.ai.ExternalAiConfig
+import com.example.data.ai.ExternalAiUrlValidator
 import com.example.data.ai.GenealogyActionType
 import com.example.data.ai.GenealogySuggestion
 import com.example.data.ai.GenealogyTextAnalyzer
+import com.example.data.ai.InMemoryAiProviderConfigStore
+import com.example.data.ai.OpenAiCompatibleClient
 import com.example.data.auth.ClanAuthRepository
 import com.example.data.auth.ClanAuthState
 import com.example.data.auth.NoOpClanAuthRepository
@@ -86,6 +92,9 @@ data class ChatUiState(
     val upcomingMemorials: List<UpcomingMemorial> = emptyList(),
     val knowledgeCount: Int = 0,
     val showProfileSheet: Boolean = false,
+    val showAiProviderSheet: Boolean = false,
+    val externalAiConfig: ExternalAiConfig = ExternalAiConfig.DEFAULT,
+    val aiConnectionTestState: AiConnectionTestState = AiConnectionTestState.Idle,
     val showAiNoticeBanner: Boolean = true,
     val isCloudGeminiConnected: Boolean = false,
     val authState: ClanAuthState = ClanAuthState(),
@@ -102,8 +111,12 @@ class ChatViewModel(
     private val voiceRecorderManager: VoiceRecorder,
     private val ttsManager: SpeechSynthesizer,
     private val authRepository: ClanAuthRepository = NoOpClanAuthRepository(),
+    private val aiConfigStore: AiProviderConfigStore = InMemoryAiProviderConfigStore(),
+    private val externalAiClient: OpenAiCompatibleClient = OpenAiCompatibleClient(),
     private val genealogyTextAnalyzer: GenealogyTextAnalyzer = GenealogyTextAnalyzer(
-        isFirebaseReady = aiRepository.isCloudGeminiConnected
+        isFirebaseReady = aiRepository.isCloudGeminiConnected,
+        configStore = aiConfigStore,
+        externalClient = externalAiClient
     ),
     private val userPrefs: UserPreferencesStore = InMemoryUserPreferencesStore()
 ) : ViewModel() {
@@ -113,7 +126,8 @@ class ChatViewModel(
             uiMode = userPrefs.getUiMode(),
             hideDeceasedInContacts = userPrefs.getHideDeceasedInContacts(),
             largeTextMode = userPrefs.getLargeTextMode(),
-            isCloudGeminiConnected = aiRepository.isCloudGeminiConnected,
+            externalAiConfig = aiConfigStore.getConfig(),
+            isCloudGeminiConnected = aiRepository.isCloudGeminiConnected || aiConfigStore.getConfig().isExternalActive,
             messages = listOf(buildWelcomeMessage())
         )
     )
@@ -203,6 +217,17 @@ class ChatViewModel(
                     } else {
                         syncedRepo.stopCloudSync()
                     }
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            aiConfigStore.configFlow.collect { config ->
+                _uiState.update { state ->
+                    state.copy(
+                        externalAiConfig = config,
+                        isCloudGeminiConnected = aiRepository.isCloudGeminiConnected || config.isExternalActive
+                    )
                 }
             }
         }
@@ -746,6 +771,111 @@ class ChatViewModel(
         _uiState.update { it.copy(showProfileSheet = visible) }
     }
 
+    fun setAiProviderSheetVisible(visible: Boolean) {
+        _uiState.update { state ->
+            state.copy(
+                showAiProviderSheet = visible,
+                aiConnectionTestState = if (!visible) AiConnectionTestState.Idle else state.aiConnectionTestState
+            )
+        }
+    }
+
+    fun clearAiConnectionTestState() {
+        _uiState.update { it.copy(aiConnectionTestState = AiConnectionTestState.Idle) }
+    }
+
+    fun saveExternalAiConfig(config: ExternalAiConfig): Result<ExternalAiConfig> {
+        val validated = ExternalAiUrlValidator.validateConfig(config)
+        return validated.onSuccess { clean ->
+            if (clean.isExternalActive) {
+                aiConfigStore.saveConfig(clean)
+            } else {
+                aiConfigStore.clearConfig()
+            }
+            _uiState.update { state ->
+                state.copy(
+                    externalAiConfig = aiConfigStore.getConfig(),
+                    isCloudGeminiConnected = aiRepository.isCloudGeminiConnected || clean.isExternalActive,
+                    showAiProviderSheet = false,
+                    aiConnectionTestState = AiConnectionTestState.Idle,
+                    bannerErrorMessage = if (clean.isExternalActive) {
+                        "Đã lưu model AI: ${clean.preset.displayName} (${clean.effectiveModelId})."
+                    } else {
+                        "Đã chuyển về chế độ AI mặc định của ứng dụng."
+                    }
+                )
+            }
+        }.onFailure { err ->
+            _uiState.update {
+                it.copy(
+                    aiConnectionTestState = AiConnectionTestState.Error(
+                        err.localizedMessage ?: "Cấu hình AI chưa hợp lệ."
+                    )
+                )
+            }
+        }
+    }
+
+    fun resetExternalAiConfig() {
+        aiConfigStore.clearConfig()
+        _uiState.update { state ->
+            state.copy(
+                externalAiConfig = ExternalAiConfig.DEFAULT,
+                isCloudGeminiConnected = aiRepository.isCloudGeminiConnected,
+                aiConnectionTestState = AiConnectionTestState.Idle,
+                bannerErrorMessage = "Đã xóa API Key ngoài và chuyển về chế độ mặc định."
+            )
+        }
+    }
+
+    fun testExternalAiConnection(config: ExternalAiConfig) {
+        val validated = ExternalAiUrlValidator.validateConfig(config)
+        val clean = validated.getOrElse { err ->
+            _uiState.update {
+                it.copy(
+                    aiConnectionTestState = AiConnectionTestState.Error(
+                        err.localizedMessage ?: "Cấu hình chưa hợp lệ."
+                    )
+                )
+            }
+            return
+        }
+        if (!clean.isExternalActive) {
+            _uiState.update {
+                it.copy(
+                    aiConnectionTestState = AiConnectionTestState.Success(
+                        message = "Đang chọn chế độ mặc định của ứng dụng (không cần API Key ngoài).",
+                        latencyMs = 1L
+                    )
+                )
+            }
+            return
+        }
+        _uiState.update { it.copy(aiConnectionTestState = AiConnectionTestState.Testing) }
+        viewModelScope.launch {
+            externalAiClient.testConnection(clean)
+                .onSuccess { result ->
+                    _uiState.update {
+                        it.copy(
+                            aiConnectionTestState = AiConnectionTestState.Success(
+                                message = "Kết nối thành công ${clean.preset.shortName} (${clean.effectiveModelId}) • Phản hồi: \"${result.replyPreview}\"",
+                                latencyMs = result.latencyMs
+                            )
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            aiConnectionTestState = AiConnectionTestState.Error(
+                                err.localizedMessage ?: "Không thể kết nối máy chủ AI."
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
     fun dismissAiNoticeBanner() {
         _uiState.update { it.copy(showAiNoticeBanner = false) }
     }
@@ -1183,8 +1313,12 @@ class ChatViewModel(
         private val voiceRecorderManager: VoiceRecorder,
         private val ttsManager: SpeechSynthesizer,
         private val authRepository: ClanAuthRepository = NoOpClanAuthRepository(),
+        private val aiConfigStore: AiProviderConfigStore = InMemoryAiProviderConfigStore(),
+        private val externalAiClient: OpenAiCompatibleClient = OpenAiCompatibleClient(),
         private val genealogyTextAnalyzer: GenealogyTextAnalyzer = GenealogyTextAnalyzer(
-            isFirebaseReady = aiRepository.isCloudGeminiConnected
+            isFirebaseReady = aiRepository.isCloudGeminiConnected,
+            configStore = aiConfigStore,
+            externalClient = externalAiClient
         ),
         private val userPrefs: UserPreferencesStore = InMemoryUserPreferencesStore()
     ) : ViewModelProvider.Factory {
@@ -1196,6 +1330,8 @@ class ChatViewModel(
                 voiceRecorderManager = voiceRecorderManager,
                 ttsManager = ttsManager,
                 authRepository = authRepository,
+                aiConfigStore = aiConfigStore,
+                externalAiClient = externalAiClient,
                 genealogyTextAnalyzer = genealogyTextAnalyzer,
                 userPrefs = userPrefs
             ) as T

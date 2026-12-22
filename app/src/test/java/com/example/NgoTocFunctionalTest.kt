@@ -735,7 +735,7 @@ class NgoTocFunctionalTest {
 
 // --- Test Doubles triển khai đúng Interface sản phẩm ---
 
-private class InMemoryNgoTocDao : NgoTocDao {
+internal class InMemoryNgoTocDao : NgoTocDao {
     private val members = MutableStateFlow<List<MemberEntity>>(emptyList())
     private val relationships = MutableStateFlow<List<RelationshipEntity>>(emptyList())
     private val tetSchedules = MutableStateFlow<List<TetScheduleEntity>>(emptyList())
