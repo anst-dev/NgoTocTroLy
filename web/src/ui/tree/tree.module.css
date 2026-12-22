@@ -267,10 +267,79 @@
 
 /* ── Dialog thêm thành viên ── */
 .dialogRow { display: flex; gap: 8px; }
-.relationLabel { color: var(--primary); }
+.relationLabel { color: var(--primary); font-weight: 700; }
 .chipRow {
   display: flex;
   gap: 6px;
   overflow-x: auto;
   padding-bottom: 2px;
 }
+.quickAddCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+  background: color-mix(in srgb, var(--primary-container) 50%, transparent);
+}
+.quickAddTitle {
+  color: var(--primary);
+  font-weight: 700;
+}
+.quickAddButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.previewBanner {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-weight: 600;
+}
+.savedBanner {
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-weight: 600;
+}
+.anchorCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--outline);
+  background: color-mix(in srgb, var(--surface-variant) 40%, transparent);
+}
+.anchorCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.relationGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.stepperRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stepperControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.moreSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+

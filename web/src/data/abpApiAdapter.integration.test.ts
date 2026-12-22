@@ -1,5 +1,4 @@
 /**
-<<<<<<< HEAD
  * Integration test: adapter ABP REST API chạy thật với backend AbpSupabaseApp.
  * Tự SKIP khi endpoint chưa sẵn sàng — probe GET /api/abp/application-configuration
  * (endpoint anonymous): lỗi mạng, 5xx/non-JSON, thiếu currentUser/auth → describe.skip sạch sẽ.
@@ -7,15 +6,6 @@
  * Lưu ý: application-configuration luôn 200 khi backend sống nên `authed` đọc từ JSON body
  * (currentUser.isAuthenticated). API CloudDocument [Authorize] bằng cookie ABP Identity —
  * chạy chưa đăng nhập thì các test GHI giữ SKIP — luồng login nằm ngoài phạm vi task này.
-=======
- * Integration test: adapter ABP REST API chạy thật Against backend AbpSupabaseApp.
- * Tự SKIP khi endpoint chưa sẵn sàng — probe GET /api/app/cloud-document: lỗi mạng hoặc
- * status khác 200/401/403 (vd. 404 route-miss khi BE chưa deploy) → describe.skip sạch sẽ.
- *
- * Lưu ý: API [Authorize] bằng cookie ABP Identity — chạy chưa đăng nhập nhận 401/403.
- * Khi đó test đọc chỉ assert adapter surface lỗi rõ ràng kèm status, còn các test GHI
- * (roundtrip setDoc/getDoc) giữ SKIP — luồng login nằm ngoài phạm vi task này.
->>>>>>> origin/feat/abp-supabase-backend
  */
 import { describe, expect, it } from 'vitest';
 import type { FirestoreLike } from '../app/contracts';
@@ -23,7 +13,6 @@ import { createAbpApiAdapter } from './abpApiAdapter';
 import { backendConfig } from './backendConfig';
 
 const BASE = backendConfig.apiBaseUrl;
-<<<<<<< HEAD
 const APP_CONFIG_PATH = '/api/abp/application-configuration?IncludeLocalizationResources=false';
 
 interface AbpProbe {
@@ -53,30 +42,11 @@ const probeAbp = async (): Promise<AbpProbe> => {
     return { available: true, authed: Boolean(user.isAuthenticated) };
   } catch {
     return { available: false, authed: false };
-=======
-
-/** Trả status của probe, hoặc null khi chưa cấu hình BASE / lỗi mạng (backend chưa chạy). */
-const probeStatus = async (): Promise<number | null> => {
-  if (!BASE) return null;
-  try {
-    const res = await fetch(`${BASE}/api/app/cloud-document?collection=__probe`, {
-      credentials: 'include',
-    });
-    return res.status;
-  } catch {
-    return null;
->>>>>>> origin/feat/abp-supabase-backend
   }
 };
 
 // Node fetch (vitest/jsdom) cần URL tuyệt đối → truyền BASE thay vì URL tương đối như trong SPA.
-<<<<<<< HEAD
 const { available, authed } = await probeAbp();
-=======
-const status = await probeStatus();
-const available = status !== null && [200, 401, 403].includes(status);
-const authed = status === 200; // 401/403 = [Authorize] chặn (chưa đăng nhập / thiếu quyền cookie)
->>>>>>> origin/feat/abp-supabase-backend
 const describeIf = available ? describe : describe.skip;
 
 describeIf('abpApiAdapter (integration — ABP REST API)', () => {

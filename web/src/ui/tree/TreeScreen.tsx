@@ -7,10 +7,13 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import {
   Bot,
+  ChevronDown,
+  ChevronUp,
   Focus,
   List,
   MapPin,
   MessageCircle,
+  Minus,
   Network,
   Pencil,
   Phone,
@@ -57,7 +60,36 @@ const RELATION_OPTIONS: readonly [RelationType, string][] = [
   ['FATHER', 'Con của Cha'],
   ['MOTHER', 'Con của Mẹ'],
   ['SPOUSE', 'Vợ / Chồng'],
+  ['CHILD', 'Cha / Mẹ'],
 ];
+
+interface AddMemberPreset {
+  anchorMember: Member | null;
+  relationType: RelationType;
+}
+
+function computeAutoGeneration(anchor: Member | null, relationType: RelationType): number {
+  if (anchor === null) return 5;
+  if (relationType === 'FATHER' || relationType === 'MOTHER') return Math.min(12, anchor.generation + 1);
+  if (relationType === 'SPOUSE') return Math.max(1, Math.min(12, anchor.generation));
+  return Math.max(1, anchor.generation - 1);
+}
+
+function relationSummaryLabel(relationType: RelationType): string {
+  return RELATION_OPTIONS.find(([t]) => t === relationType)?.[1] ?? 'Con của Cha';
+}
+
+function buildPreviewText(fullName: string, anchor: Member | null, relationType: RelationType, generation: number): string {
+  const name = fullName.trim() !== '' ? fullName.trim() : 'Người mới';
+  if (anchor === null) return `${name} • Đời ${generation} (chưa gắn nhánh)`;
+  const role =
+    relationType === 'SPOUSE'
+      ? `Vợ / Chồng của ${anchor.fullName}`
+      : relationType === 'CHILD'
+        ? `Cha / Mẹ của ${anchor.fullName}`
+        : `Con của ${anchor.fullName}`;
+  return `${name} là ${role} • Tự xếp Đời ${generation}`;
+}
 
 /** Màn hình Sơ đồ Gia phả (FamilyTreeScreen). */
 export function TreeScreen(): ReactNode {
@@ -69,7 +101,7 @@ export function TreeScreen(): ReactNode {
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   // Thành viên đang được sửa hồ sơ (dialog nạp sẵn dữ liệu cũ — giữ id, giữ quan hệ hiện có)
   const [editingMember, setEditingMember] = useState<Member | null>(null);
-  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [addPreset, setAddPreset] = useState<AddMemberPreset | null>(null);
   // Danh bạ nằm luôn trong màn này:
   //  - iPad / máy tính (≥900px): khung danh bạ bên phải cây.
   //  - iPad dọc (600–899px, đủ cao): cây ở trên, danh bạ mở sẵn ở dưới.
@@ -214,7 +246,7 @@ export function TreeScreen(): ReactNode {
               icon={<Plus size={22} strokeWidth={2} aria-hidden />}
               label={wideLayout ? 'Thêm thành viên' : undefined}
               ariaLabel="Thêm thành viên"
-              onClick={() => setShowAddDialog(true)}
+              onClick={() => setAddPreset({ anchorMember: null, relationType: 'FATHER' })}
             />
           </div>
         </div>
@@ -233,6 +265,10 @@ export function TreeScreen(): ReactNode {
           allMembers={db.members}
           relationships={db.relationships}
           activeMember={state.activeMember}
+          onQuickAddRelative={(relationType) => {
+            setSelectedMember(null);
+            setAddPreset({ anchorMember: selectedMemberLive, relationType });
+          }}
           onSetAsActiveMember={() => {
             controller.selectActiveMember(selectedMemberLive);
             setSelectedMember(null);
@@ -248,19 +284,22 @@ export function TreeScreen(): ReactNode {
           onDismiss={() => setSelectedMember(null)}
         />
       )}
-      {showAddDialog && (
+      {addPreset && (
         <AddMemberDialog
           existingMembers={db.members}
-          onDismiss={() => setShowAddDialog(false)}
-          onConfirmAdd={(input) => {
+          activeMember={state.activeMember}
+          preset={addPreset}
+          onDismiss={() => setAddPreset(null)}
+          onConfirmAdd={(input, keepOpen) => {
             controller.addMemberDirectly(input);
-            setShowAddDialog(false);
+            if (!keepOpen) setAddPreset(null);
           }}
         />
       )}
       {editingMember && (
         <AddMemberDialog
           existingMembers={db.members}
+          activeMember={state.activeMember}
           initialMember={editingMember}
           onDismiss={() => setEditingMember(null)}
           onConfirmAdd={(input) => {
@@ -735,6 +774,7 @@ function MemberTreeDetailSheet({
   allMembers,
   relationships,
   activeMember,
+  onQuickAddRelative,
   onSetAsActiveMember,
   onEdit,
   onAskAi,
@@ -744,6 +784,7 @@ function MemberTreeDetailSheet({
   allMembers: Member[];
   relationships: Relationship[];
   activeMember: Member | null;
+  onQuickAddRelative: (relationType: RelationType) => void;
   onSetAsActiveMember: () => void;
   onEdit: () => void;
   onAskAi: () => void;
@@ -783,6 +824,33 @@ function MemberTreeDetailSheet({
         <div className={s.relBox}>
           <p className={`t-title-small ${s.relBoxAddressing}`}>{resolved.suggestedAddressing}</p>
           <p className={`t-body-small ${s.relBoxSummary}`}>{resolved.relationSummary}</p>
+        </div>
+
+        <div className={s.quickAddCard}>
+          <p className={`t-label-large ${s.quickAddTitle}`}>{`Thêm nhanh người thân của ${member.fullName}:`}</p>
+          <div className={s.quickAddButtons}>
+            <Button
+              variant="outlined"
+              testId="tree_sheet_quick_add_child"
+              onClick={() => onQuickAddRelative('FATHER')}
+            >
+              + Con
+            </Button>
+            <Button
+              variant="outlined"
+              testId="tree_sheet_quick_add_spouse"
+              onClick={() => onQuickAddRelative('SPOUSE')}
+            >
+              + Vợ/Chồng
+            </Button>
+            <Button
+              variant="outlined"
+              testId="tree_sheet_quick_add_parent"
+              onClick={() => onQuickAddRelative('CHILD')}
+            >
+              + Cha/Mẹ
+            </Button>
+          </div>
         </div>
 
         {member.isDeceased && memorial && occurrence ? (
@@ -852,36 +920,111 @@ function MemberTreeDetailSheet({
 
 function AddMemberDialog({
   existingMembers,
+  activeMember = null,
   initialMember = null,
+  preset = null,
   onDismiss,
   onConfirmAdd,
 }: {
   existingMembers: Member[];
+  activeMember?: Member | null;
   /** Có mặt = chế độ SỬA: form nạp sẵn dữ liệu cũ, ẩn phần gắn nhánh quan hệ (giữ nguyên quan hệ hiện có). */
   initialMember?: Member | null;
+  /** Mở nhanh từ 1 thành viên trên cây: tự điền người nối nhánh & tính Đời thứ. */
+  preset?: AddMemberPreset | null;
   onDismiss: () => void;
-  onConfirmAdd: (input: AddMemberInput) => void;
+  onConfirmAdd: (input: AddMemberInput, keepOpen?: boolean) => void;
 }): ReactNode {
   const editing = initialMember !== null;
+  const defaultAnchor = useMemo(
+    () =>
+      editing
+        ? null
+        : (preset?.anchorMember ?? activeMember ?? existingMembers.find((m) => !m.isDeceased) ?? existingMembers[0] ?? null),
+    [editing, preset, activeMember, existingMembers],
+  );
+  const initialRelation: RelationType = preset?.relationType ?? 'FATHER';
+
   const [fullName, setFullName] = useState(initialMember?.fullName ?? '');
   const [aliasesText, setAliasesText] = useState(initialMember?.aliases.join(', ') ?? '');
-  const [generationText, setGenerationText] = useState(String(initialMember?.generation ?? 5));
+  const [relatedMemberId, setRelatedMemberId] = useState<string | null>(defaultAnchor?.id ?? null);
+  const [relationType, setRelationType] = useState<RelationType>(initialRelation);
+  const [generationText, setGenerationText] = useState(
+    String(initialMember?.generation ?? computeAutoGeneration(defaultAnchor, initialRelation)),
+  );
+  const [generationManual, setGenerationManual] = useState(editing);
   const [phone, setPhone] = useState(initialMember?.phone ?? '');
   const [location, setLocation] = useState(initialMember !== null ? initialMember.location : 'Nghệ An');
   const [occupation, setOccupation] = useState(initialMember?.occupation ?? '');
   const [isDeceased, setIsDeceased] = useState(initialMember?.isDeceased ?? false);
   const [lunarDayText, setLunarDayText] = useState(String(initialMember?.memorialInfo?.lunarDay ?? 15));
   const [lunarMonthText, setLunarMonthText] = useState(String(initialMember?.memorialInfo?.lunarMonth ?? 7));
-  // Khởi tạo = thành viên sống đầu tiên (giống selectedParentId của Kotlin); chế độ sửa không dùng
-  const [relatedMemberId, setRelatedMemberId] = useState<string | null>(
-    editing ? null : (existingMembers.find((m) => !m.isDeceased)?.id ?? null),
-  );
-  const [relationType, setRelationType] = useState<RelationType>('FATHER');
+
+  // Mở từ thẻ người thân → thu gọn bộ chọn người nối nhánh để chỉ cần gõ tên là lưu ngay
+  const [showAnchorPicker, setShowAnchorPicker] = useState(preset?.anchorMember === null || preset === null);
+  const [anchorSearch, setAnchorSearch] = useState('');
+  // Chế độ sửa mở sẵn toàn bộ trường; chế độ thêm mới thu gọn phần phụ để đỡ rối mắt
+  const [showMoreFields, setShowMoreFields] = useState(editing);
+  const [lastSavedName, setLastSavedName] = useState<string | null>(null);
 
   // Giống IntOrNull của Kotlin: chuỗi rỗng / không phải số → null
   const toIntOrNull = (text: string): number | null => {
     const parsed = Number.parseInt(text, 10);
     return Number.isNaN(parsed) ? null : parsed;
+  };
+
+  const selectedAnchor = useMemo(
+    () => existingMembers.find((m) => m.id === relatedMemberId) ?? null,
+    [existingMembers, relatedMemberId],
+  );
+  const currentGeneration = toIntOrNull(generationText) ?? computeAutoGeneration(selectedAnchor, relationType);
+
+  const filteredCandidates = useMemo(() => {
+    const q = normalizeVietnamese(anchorSearch);
+    const ordered = [...existingMembers].sort((a, b) => {
+      if (a.id === preset?.anchorMember?.id) return -1;
+      if (b.id === preset?.anchorMember?.id) return 1;
+      if (a.id === activeMember?.id) return -1;
+      if (b.id === activeMember?.id) return 1;
+      return a.generation - b.generation;
+    });
+    if (q === '') return ordered;
+    return ordered.filter((m) =>
+      normalizeVietnamese([m.fullName, `doi ${m.generation}`, ...m.aliases].join(' ')).includes(q),
+    );
+  }, [existingMembers, activeMember, preset, anchorSearch]);
+
+  const applyAnchorOrRelation = (nextAnchor: Member | null, nextRelation: RelationType): void => {
+    setRelatedMemberId(nextAnchor?.id ?? null);
+    setRelationType(nextRelation);
+    if (!generationManual) {
+      setGenerationText(String(computeAutoGeneration(nextAnchor, nextRelation)));
+    }
+  };
+
+  const buildPayload = (): AddMemberInput => ({
+    fullName,
+    aliasesText,
+    generation: currentGeneration,
+    phone,
+    location,
+    occupation,
+    isDeceased,
+    lunarDay: isDeceased ? toIntOrNull(lunarDayText) : null,
+    lunarMonth: isDeceased ? toIntOrNull(lunarMonthText) : null,
+    relatedMemberId: editing ? null : relatedMemberId,
+    relationType: !editing && relatedMemberId !== null ? relationType : null,
+  });
+
+  const handleSaveAndNext = (): void => {
+    const cleanName = fullName.trim();
+    if (cleanName.length < 2) return;
+    onConfirmAdd(buildPayload(), true);
+    setLastSavedName(cleanName);
+    setFullName('');
+    setPhone('');
+    setAliasesText('');
+    setIsDeceased(false);
   };
 
   return (
@@ -893,82 +1036,187 @@ function AddMemberDialog({
       dismissText="Hủy"
       confirmDisabled={fullName.trim().length < 2}
       testId="tree_add_member_dialog"
-      onConfirm={() =>
-        onConfirmAdd({
-          fullName,
-          aliasesText,
-          generation: toIntOrNull(generationText) ?? 5,
-          phone,
-          location,
-          occupation,
-          isDeceased,
-          lunarDay: isDeceased ? toIntOrNull(lunarDayText) : null,
-          lunarMonth: isDeceased ? toIntOrNull(lunarMonthText) : null,
-          relatedMemberId,
-          relationType: relatedMemberId !== null ? relationType : null,
-        })
-      }
+      onConfirm={() => onConfirmAdd(buildPayload(), false)}
     >
-      <TextField value={fullName} onChange={setFullName} label="Họ và tên *" testId="tree_add_name_input" />
-      <TextField value={aliasesText} onChange={setAliasesText} label="Tên thường gọi / Biệt danh (cách nhau dấu phẩy)" />
-      <div className={s.dialogRow}>
-        <TextField
-          value={generationText}
-          onChange={(v) => setGenerationText(v.replace(/\D/g, ''))}
-          label="Đời thứ"
-          inputMode="numeric"
-          style={{ flex: 4 }}
-        />
-        <TextField value={phone} onChange={setPhone} label="Số điện thoại" type="tel" inputMode="tel" style={{ flex: 6 }} />
-      </div>
-      <TextField value={occupation} onChange={setOccupation} label="Nghề nghiệp" />
-      <TextField value={location} onChange={setLocation} label="Nơi sinh sống / Quê quán" />
-      <SwitchRow
-        checked={isDeceased}
-        onChange={setIsDeceased}
-        title="Người đã khuất (nhập ngày giỗ Âm lịch)"
-        testId="tree_add_deceased_switch"
-      />
-      {isDeceased && (
-        <div className={s.dialogRow}>
-          <TextField
-            value={lunarDayText}
-            onChange={(v) => setLunarDayText(v.replace(/\D/g, ''))}
-            label="Ngày ÂL"
-            inputMode="numeric"
-            style={{ flex: 1 }}
-          />
-          <TextField
-            value={lunarMonthText}
-            onChange={(v) => setLunarMonthText(v.replace(/\D/g, ''))}
-            label="Tháng ÂL"
-            inputMode="numeric"
-            style={{ flex: 1 }}
-          />
+      {lastSavedName !== null && (
+        <div className={`t-body-medium ${s.savedBanner}`} data-testid="tree_add_saved_banner">
+          {`Đã lưu ${lastSavedName}! Nhập người tiếp theo bên dưới.`}
         </div>
       )}
+
       {!editing && (
-        <>
-          <p className={`t-label-large ${s.relationLabel}`}>Gắn nhánh quan hệ trên sơ đồ:</p>
-          <div className={s.chipRow}>
-            {RELATION_OPTIONS.map(([type, label]) => (
-              <FilterChip key={type} selected={relationType === type} onClick={() => setRelationType(type)}>
-                {label}
-              </FilterChip>
-            ))}
-          </div>
-          <div className={s.chipRow}>
-            {existingMembers.map((candidate) => (
-              <FilterChip
-                key={candidate.id}
-                selected={relatedMemberId === candidate.id}
-                onClick={() => setRelatedMemberId((current) => (current === candidate.id ? null : candidate.id))}
+        <div className={`t-body-medium ${s.previewBanner}`} data-testid="tree_add_preview_banner">
+          {buildPreviewText(fullName, selectedAnchor, relationType, currentGeneration)}
+        </div>
+      )}
+
+      <TextField
+        value={fullName}
+        onChange={setFullName}
+        label="Họ và tên *"
+        placeholder="Ví dụ: Ngô Minh Khang"
+        testId="tree_add_name_input"
+      />
+
+      <TextField
+        value={phone}
+        onChange={setPhone}
+        label="Số điện thoại (không bắt buộc)"
+        placeholder="Để gọi điện / nhắn Zalo nhanh"
+        type="tel"
+        inputMode="tel"
+      />
+
+      {!editing && (
+        <div className={s.anchorCard}>
+          <div className={s.anchorCardHeader}>
+            <p className={`t-label-large ${s.relationLabel}`}>Gắn nhánh quan hệ trên sơ đồ:</p>
+            {!showAnchorPicker && (
+              <Button
+                variant="text"
+                testId="tree_add_change_anchor_btn"
+                onClick={() => setShowAnchorPicker(true)}
               >
-                {`${candidate.fullName} (Đ${candidate.generation})`}
-              </FilterChip>
-            ))}
+                Đổi người / quan hệ
+              </Button>
+            )}
           </div>
-        </>
+
+          {!showAnchorPicker && selectedAnchor !== null ? (
+            <p className="t-body-large">
+              {`${relationSummaryLabel(relationType)}: ${selectedAnchor.fullName} (Đời ${selectedAnchor.generation})`}
+            </p>
+          ) : (
+            <>
+              <div className={s.relationGrid}>
+                {RELATION_OPTIONS.map(([type, label]) => (
+                  <FilterChip
+                    key={type}
+                    selected={relationType === type && relatedMemberId !== null}
+                    onClick={() => applyAnchorOrRelation(selectedAnchor ?? defaultAnchor, type)}
+                  >
+                    {label}
+                  </FilterChip>
+                ))}
+              </div>
+              {existingMembers.length > 6 && (
+                <TextField
+                  value={anchorSearch}
+                  onChange={setAnchorSearch}
+                  placeholder="Tìm nhanh người để nối nhánh…"
+                  leadingIcon={<Search size={18} strokeWidth={2} aria-hidden />}
+                  testId="tree_add_anchor_search"
+                />
+              )}
+              <div className={s.chipRow}>
+                <FilterChip
+                  selected={relatedMemberId === null}
+                  onClick={() => setRelatedMemberId(null)}
+                >
+                  Chưa gắn nhánh
+                </FilterChip>
+                {filteredCandidates.map((candidate) => (
+                  <FilterChip
+                    key={candidate.id}
+                    selected={relatedMemberId === candidate.id}
+                    onClick={() => applyAnchorOrRelation(candidate, relationType)}
+                  >
+                    {`${candidate.fullName} (Đ${candidate.generation})`}
+                  </FilterChip>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {!editing && (
+        <Button
+          variant="outlined"
+          block
+          testId="tree_add_more_toggle"
+          icon={showMoreFields ? <ChevronUp size={18} strokeWidth={2} aria-hidden /> : <ChevronDown size={18} strokeWidth={2} aria-hidden />}
+          onClick={() => setShowMoreFields((v) => !v)}
+        >
+          {showMoreFields
+            ? 'Thu gọn thông tin bổ sung'
+            : `Thêm chi tiết (Đời ${currentGeneration}, biệt danh, quê quán, ngày giỗ…)`}
+        </Button>
+      )}
+
+      {showMoreFields && (
+        <div className={s.moreSection}>
+          <div className={s.stepperRow}>
+            <TextField
+              value={generationText}
+              onChange={(v) => {
+                setGenerationManual(true);
+                setGenerationText(v.replace(/\D/g, ''));
+              }}
+              label="Đời thứ"
+              inputMode="numeric"
+              style={{ flex: 1 }}
+            />
+            <div className={s.stepperControls}>
+              <IconButton
+                icon={<Minus size={18} strokeWidth={2} aria-hidden />}
+                label="Giảm đời thứ"
+                onClick={() => {
+                  setGenerationManual(true);
+                  setGenerationText(String(Math.max(1, currentGeneration - 1)));
+                }}
+              />
+              <IconButton
+                icon={<Plus size={18} strokeWidth={2} aria-hidden />}
+                label="Tăng đời thứ"
+                onClick={() => {
+                  setGenerationManual(true);
+                  setGenerationText(String(Math.min(12, currentGeneration + 1)));
+                }}
+              />
+            </div>
+          </div>
+          <TextField value={aliasesText} onChange={setAliasesText} label="Tên thường gọi / Biệt danh (cách nhau dấu phẩy)" />
+          <TextField value={occupation} onChange={setOccupation} label="Nghề nghiệp" />
+          <TextField value={location} onChange={setLocation} label="Nơi sinh sống / Quê quán" />
+          <SwitchRow
+            checked={isDeceased}
+            onChange={setIsDeceased}
+            title="Người đã khuất (nhập ngày giỗ Âm lịch)"
+            testId="tree_add_deceased_switch"
+          />
+          {isDeceased && (
+            <div className={s.dialogRow}>
+              <TextField
+                value={lunarDayText}
+                onChange={(v) => setLunarDayText(v.replace(/\D/g, ''))}
+                label="Ngày ÂL"
+                inputMode="numeric"
+                style={{ flex: 1 }}
+              />
+              <TextField
+                value={lunarMonthText}
+                onChange={(v) => setLunarMonthText(v.replace(/\D/g, ''))}
+                label="Tháng ÂL"
+                inputMode="numeric"
+                style={{ flex: 1 }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {!editing && (
+        <Button
+          variant="outlined"
+          block
+          disabled={fullName.trim().length < 2}
+          testId="tree_add_save_and_next_btn"
+          icon={<Plus size={18} strokeWidth={2} aria-hidden />}
+          onClick={handleSaveAndNext}
+        >
+          Lưu & thêm người tiếp theo
+        </Button>
       )}
     </Dialog>
   );

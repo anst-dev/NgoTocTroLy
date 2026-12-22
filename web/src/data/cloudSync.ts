@@ -37,13 +37,8 @@ import {
   SAMPLE_SEED_IDS,
 } from '../domain/seed';
 import { fail, ok, type Result } from '../lib/utils';
-<<<<<<< HEAD
 import { createAbpApiAdapter } from './abpApiAdapter';
 import { backendConfig, isAbpApiConfigured } from './backendConfig';
-=======
-import { createCloudAdapter, isCloudConfigured } from './cloudAdapter';
-import { getFirebaseApp } from './firebaseApp';
->>>>>>> origin/feat/abp-supabase-backend
 import { contributionToMap, docToContribution, CONTRIBUTIONS_COLLECTION } from './contributionCloud';
 import { getContributionStore, mergeFromCloud } from './contributionStore';
 
@@ -312,11 +307,7 @@ export function createCloudSync(
     if (injected) return Promise.resolve(firestoreRef);
     if (!isAbpApiConfigured) return Promise.resolve(null);
     if (!adapterPromise) {
-<<<<<<< HEAD
       adapterPromise = Promise.resolve(createAbpApiAdapter(backendConfig.apiBaseUrl));
-=======
-      adapterPromise = createCloudAdapter().catch(() => null);
->>>>>>> origin/feat/abp-supabase-backend
     }
     return adapterPromise;
   };
@@ -524,11 +515,7 @@ export function createCloudSync(
 
   return {
     get isConfigured(): boolean {
-<<<<<<< HEAD
       return injected ? firestoreRef !== null : isAbpApiConfigured;
-=======
-      return injected ? firestoreRef !== null : isCloudConfigured();
->>>>>>> origin/feat/abp-supabase-backend
     },
     start,
     stop,

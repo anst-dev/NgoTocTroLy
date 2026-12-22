@@ -163,6 +163,27 @@ describe('Sơ đồ Gia phả (TreeScreen)', () => {
     expect(screen.getByRole('button', { name: 'Lưu vào gia phả' })).toBeDisabled();
   });
 
+  it('Thêm nhanh từ thẻ thành viên: bấm "+ Vợ/Chồng" hoặc "+ Cha/Mẹ" tự điền người nối nhánh, tự tính Đời thứ và hỗ trợ Lưu & thêm tiếp', () => {
+    const { controller } = renderTree();
+    fireEvent.click(screen.getByTestId('tree_node_m_anh_minh'));
+    fireEvent.click(screen.getByTestId('tree_sheet_quick_add_spouse'));
+
+    expect(screen.getByTestId('tree_add_preview_banner')).toHaveTextContent('Vợ / Chồng của Ngô Đức Minh • Tự xếp Đời 4');
+    fireEvent.change(screen.getByTestId('tree_add_name_input'), { target: { value: 'Lê Thị Hương' } });
+    fireEvent.click(screen.getByTestId('tree_add_save_and_next_btn'));
+
+    expect(controller.addMemberDirectly).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fullName: 'Lê Thị Hương',
+        generation: 4,
+        relatedMemberId: 'm_anh_minh',
+        relationType: 'SPOUSE',
+      }),
+    );
+    expect(screen.getByTestId('tree_add_saved_banner')).toHaveTextContent('Đã lưu Lê Thị Hương!');
+    expect(screen.getByTestId('tree_add_name_input')).toHaveValue('');
+  });
+
   it('Thanh Gọi nhanh: nút điện thoại gọi thẳng; bấm ảnh mở hồ sơ và cây tô nổi đúng người', () => {
     renderTree();
     fireEvent.click(screen.getByTestId('directory_rail_call_m_anh_minh'));

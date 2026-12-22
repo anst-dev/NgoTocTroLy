@@ -160,7 +160,7 @@ fun FamilyTreeScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedMember by remember { mutableStateOf<Member?>(null) }
     var editingMember by remember { mutableStateOf<Member?>(null) }
-    var showAddDialog by remember { mutableStateOf(false) }
+    var addMemberPreset by remember { mutableStateOf<AddMemberPreset?>(null) }
 
     val deceasedCount = remember(members) { members.count { it.isDeceased } }
 
@@ -471,7 +471,7 @@ fun FamilyTreeScreen(
 
         // Nút thêm thành viên mới trực tiếp (không cần chat)
         ExtendedFloatingActionButton(
-            onClick = { showAddDialog = true },
+            onClick = { addMemberPreset = AddMemberPreset() },
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
             text = { Text(stringResource(R.string.tree_add_member)) },
             containerColor = MaterialTheme.colorScheme.primary,
@@ -492,6 +492,13 @@ fun FamilyTreeScreen(
             allMembers = members,
             relationships = relationships,
             activeMember = activeMember,
+            onQuickAddRelative = { relationType ->
+                selectedMember = null
+                addMemberPreset = AddMemberPreset(
+                    anchorMember = freshMember,
+                    relationType = relationType
+                )
+            },
             onEditContact = {
                 selectedMember = null
                 editingMember = freshMember
@@ -519,13 +526,14 @@ fun FamilyTreeScreen(
         )
     }
 
-    if (showAddDialog) {
-        AddMemberVisualDialog(
+    addMemberPreset?.let { preset ->
+        QuickAddMemberSheet(
             existingMembers = members,
-            onDismiss = { showAddDialog = false },
+            activeMember = activeMember,
+            preset = preset,
+            onDismiss = { addMemberPreset = null },
             onConfirmAdd = { fullName, aliases, gen, phone, loc, occ, deceased, lDay, lMonth, relMemberId, relType, lineageSide, fbUrl ->
                 onAddMemberDirectly(fullName, aliases, gen, phone, loc, occ, deceased, lDay, lMonth, relMemberId, relType, lineageSide, fbUrl)
-                showAddDialog = false
             }
         )
     }
@@ -1223,6 +1231,7 @@ private fun MemberTreeDetailSheet(
     allMembers: List<Member>,
     relationships: List<Relationship>,
     activeMember: Member?,
+    onQuickAddRelative: (RelationType) -> Unit,
     onEditContact: () -> Unit,
     onSetAsActiveMember: () -> Unit,
     onAskAi: () -> Unit,
@@ -1307,6 +1316,64 @@ private fun MemberTreeDetailSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                     )
+                }
+            }
+
+            // Lối tắt 1 chạm: thêm người thân nối trực tiếp với thành viên đang xem (tự tính Đời thứ)
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Thêm nhanh người thân của ${member.fullName}:",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { onQuickAddRelative(RelationType.FATHER) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tree_sheet_quick_add_child")
+                        ) {
+                            Text("+ Con", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = { onQuickAddRelative(RelationType.SPOUSE) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tree_sheet_quick_add_spouse")
+                        ) {
+                            Text("+ Vợ/Chồng", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = { onQuickAddRelative(RelationType.CHILD) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("tree_sheet_quick_add_parent")
+                        ) {
+                            Text("+ Cha/Mẹ", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
 
@@ -1466,219 +1533,4 @@ private fun MemberTreeDetailSheet(
             Spacer(modifier = Modifier.height(10.dp))
         }
     }
-}
-
-@Composable
-private fun AddMemberVisualDialog(
-    existingMembers: List<Member>,
-    onDismiss: () -> Unit,
-    onConfirmAdd: (
-        fullName: String,
-        aliasesText: String,
-        generation: Int,
-        phone: String,
-        location: String,
-        occupation: String,
-        isDeceased: Boolean,
-        lunarDay: Int?,
-        lunarMonth: Int?,
-        relatedMemberId: String?,
-        relationType: RelationType?,
-        lineageSide: LineageSide,
-        facebookUrl: String
-    ) -> Unit
-) {
-    var fullName by remember { mutableStateOf("") }
-    var aliases by remember { mutableStateOf("") }
-    var generationText by remember { mutableStateOf("5") }
-    var phone by remember { mutableStateOf("") }
-    var facebookUrl by remember { mutableStateOf("") }
-    var lineageSide by remember { mutableStateOf(LineageSide.PATERNAL) }
-    var location by remember { mutableStateOf("Nghệ An") }
-    var occupation by remember { mutableStateOf("") }
-    var isDeceased by remember { mutableStateOf(false) }
-    var lunarDayText by remember { mutableStateOf("15") }
-    var lunarMonthText by remember { mutableStateOf("7") }
-    var selectedParentId by remember { mutableStateOf<String?>(existingMembers.firstOrNull { !it.isDeceased }?.id) }
-    var selectedRelation by remember { mutableStateOf(RelationType.FATHER) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Thêm thành viên vào Sơ đồ cây",
-                style = MaterialTheme.typography.titleLarge
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = fullName,
-                    onValueChange = { fullName = it },
-                    label = { Text("Họ và tên *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = aliases,
-                    onValueChange = { aliases = it },
-                    label = { Text("Tên thường gọi / Biệt danh (cách nhau dấu phẩy)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = generationText,
-                        onValueChange = { generationText = it.filter(Char::isDigit) },
-                        label = { Text("Đời thứ") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(0.4f)
-                    )
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("Số điện thoại") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true,
-                        modifier = Modifier.weight(0.6f)
-                    )
-                }
-                OutlinedTextField(
-                    value = facebookUrl,
-                    onValueChange = { facebookUrl = it },
-                    label = { Text("Facebook (tuỳ chọn, ví dụ: fb.com/ten)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    text = "Nhánh gia đình (Bên Nội / Bên Ngoại):",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LineageSide.entries.forEach { side ->
-                        FilterChip(
-                            selected = lineageSide == side,
-                            onClick = { lineageSide = side },
-                            label = { Text(side.displayLabel) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = occupation,
-                    onValueChange = { occupation = it },
-                    label = { Text("Nghề nghiệp") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = location,
-                    onValueChange = { location = it },
-                    label = { Text("Nơi sinh sống / Quê quán") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Người đã khuất (nhập ngày giỗ Âm lịch)", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = isDeceased, onCheckedChange = { isDeceased = it })
-                }
-
-                if (isDeceased) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = lunarDayText,
-                            onValueChange = { lunarDayText = it.filter(Char::isDigit) },
-                            label = { Text("Ngày ÂL") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = lunarMonthText,
-                            onValueChange = { lunarMonthText = it.filter(Char::isDigit) },
-                            label = { Text("Tháng ÂL") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                Text(
-                    text = "Gắn nhánh quan hệ trên sơ đồ:",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(
-                        RelationType.FATHER to "Con của Cha",
-                        RelationType.MOTHER to "Con của Mẹ",
-                        RelationType.SPOUSE to "Vợ / Chồng"
-                    ).forEach { (type, label) ->
-                        FilterChip(
-                            selected = selectedRelation == type,
-                            onClick = { selectedRelation = type },
-                            label = { Text(label, style = MaterialTheme.typography.labelSmall) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
-                            )
-                        )
-                    }
-                }
-
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(existingMembers, key = { it.id }) { candidate ->
-                        FilterChip(
-                            selected = selectedParentId == candidate.id,
-                            onClick = {
-                                selectedParentId = if (selectedParentId == candidate.id) null else candidate.id
-                            },
-                            label = { Text("${candidate.fullName} (Đ${candidate.generation})") }
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onConfirmAdd(
-                        fullName,
-                        aliases,
-                        generationText.toIntOrNull() ?: 5,
-                        phone,
-                        location,
-                        occupation,
-                        isDeceased,
-                        lunarDayText.toIntOrNull(),
-                        lunarMonthText.toIntOrNull(),
-                        selectedParentId,
-                        if (selectedParentId != null) selectedRelation else null,
-                        lineageSide,
-                        facebookUrl
-                    )
-                },
-                enabled = fullName.trim().length >= 2
-            ) {
-                Text("Lưu vào gia phả")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Hủy")
-            }
-        }
-    )
 }

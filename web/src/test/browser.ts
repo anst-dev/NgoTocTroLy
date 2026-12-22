@@ -4,8 +4,10 @@
  */
 import { vi } from 'vitest';
 
+const initialMatchMedia = typeof window !== 'undefined' ? window.matchMedia : undefined;
+
 export function installBrowserMocks(): void {
-  if (typeof window.matchMedia !== 'function') {
+  if (typeof window.matchMedia !== 'function' || window.matchMedia === initialMatchMedia) {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: false,
       media: query,
