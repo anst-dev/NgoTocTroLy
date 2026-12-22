@@ -2,6 +2,7 @@
  * Adapter ABP REST API → `FirestoreLike` (app service CloudDocument của AbpSupabaseApp).
  *
  * Mỗi "collection" của ứng dụng là một CloudDocument (collection, id, data jsonb) trên backend
+<<<<<<< HEAD
  * ABP — giữ nguyên mô hình document của Firestore.
  *
  * Xác thực kép:
@@ -10,10 +11,15 @@
  *   Khi gặp 401 tự force-refresh token và thử lại đúng 1 lần.
  * - Cookie fallback mode (same-origin qua proxy khi chưa có Bearer token): `credentials: 'include'`
  *   kèm header `RequestVerificationToken` đọc từ cookie `XSRF-TOKEN` (lazy prime khi thiếu).
+=======
+ * ABP — giữ nguyên mô hình document của Firestore. SPA gọi SAME-ORIGIN (URL tương đối,
+ * credentials: 'include') qua dev-proxy của Vite nên cookie ABP Identity chảy thẳng, không CORS.
+>>>>>>> origin/feat/abp-supabase-backend
  *
  * - GET /api/app/cloud-document?collection&field&value&maxResultCount → { items: [...] }
  * - GET /api/app/cloud-document/{collection}/{id}                    → doc | 404 (không tồn tại)
  * - PUT /api/app/cloud-document/{collection}/{id} body {data, merge}  → ghi (merge do backend lo)
+<<<<<<< HEAD
  * - `where(field, '==', value)` → tham số field/value (cặp đầu); các where() còn lại lọc phía client
  *   (có >1 where() thì bỏ maxResultCount server-side, limit áp sau khi lọc xong).
  * - `onSnapshot` → polling 10s (API chưa có realtime).
@@ -36,6 +42,14 @@ export interface AbpApiAdapterOptions {
   tokenProvider?: AbpTokenProvider;
   tokenStore?: AbpTokenStore;
 }
+=======
+ * - `where(field, '==', value)` → tham số field/value (cặp đầu); các where() còn lại lọc phía client.
+ * - `onSnapshot` → polling 10s (API chưa có realtime) — đúng pattern của supabaseAdapter.ts.
+ */
+import type { DocData, DocSnapshotLike, FirestoreLike, QueryLike, WriteBatchLike } from '../app/contracts';
+
+const POLL_MS = 10_000;
+>>>>>>> origin/feat/abp-supabase-backend
 
 type Filter = { field: string; value: unknown };
 
@@ -54,6 +68,7 @@ const toSnapshot = (doc: { id: string; data: unknown }): DocSnapshotLike => ({
 
 const filterText = (value: unknown): string => String(value);
 
+<<<<<<< HEAD
 /** Đọc cookie theo tên; decodeURIComponent an toàn (giá trị chưa encode → dùng nguyên thô). */
 const readCookie = (name: string): string | null => {
   if (typeof document === 'undefined') return null;
@@ -125,10 +140,29 @@ export function createAbpApiAdapter(baseUrl: string = '', opts?: AbpApiAdapterOp
     const contentType = res.headers.get('content-type') ?? '';
     if (!contentType.toLowerCase().includes('application/json')) {
       throw new Error(`${label} → response không phải JSON (content-type: ${contentType || 'không rõ'}; có thể bị redirect trả trang HTML)`);
+=======
+/**
+ * @param baseUrl tiền tố URL — để trống ('') khi chạy trong SPA (same-origin qua dev-proxy);
+ *                test integration truyền tuyệt đối vì Node fetch không biết base URL tương đối.
+ */
+export function createAbpApiAdapter(baseUrl: string = ''): FirestoreLike {
+  const docPath = (collection: string, id: string): string =>
+    `/api/app/cloud-document/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`;
+
+  const requestJson = async <T>(path: string, init?: RequestInit): Promise<T> => {
+    const res = await fetch(`${baseUrl}${path}`, {
+      credentials: 'include',
+      ...init,
+      headers: { 'Content-Type': 'application/json', ...(init?.headers as Record<string, string>) },
+    });
+    if (!res.ok) {
+      throw new Error(`ABP API ${init?.method ?? 'GET'} ${path} → HTTP ${res.status}`);
+>>>>>>> origin/feat/abp-supabase-backend
     }
     try {
       return (await res.json()) as T;
     } catch {
+<<<<<<< HEAD
       throw new Error(`${label} → body không parse được JSON (có thể là trang HTML)`);
     }
   };
@@ -194,6 +228,13 @@ export function createAbpApiAdapter(baseUrl: string = '', opts?: AbpApiAdapterOp
     return parseJson<T>(res, `ABP API ${method} ${path}`);
   };
 
+=======
+      // res.ok nhưng body không phải JSON (vd. redirect về trang HTML) → lỗi rõ ràng thay vì SyntaxError
+      throw new Error(`ABP API ${init?.method ?? 'GET'} ${path} → response không phải JSON (có thể bị redirect về trang login)`);
+    }
+  };
+
+>>>>>>> origin/feat/abp-supabase-backend
   const putDoc = async (collection: string, id: string, data: DocData, merge: boolean): Promise<void> => {
     await requestJson<CloudDocumentDto>(docPath(collection, id), {
       method: 'PUT',
@@ -206,13 +247,18 @@ export function createAbpApiAdapter(baseUrl: string = '', opts?: AbpApiAdapterOp
     limit: (count) => makeQuery(collection, filters, count),
     get: async () => {
       // API nhận MỘT cặp field/value — cặp đầu đưa lên query params; các where() còn lại lọc tiếp
+<<<<<<< HEAD
       // phía client (so sánh text, đúng ngữ nghĩa lọc trên cột jsonb data).
+=======
+      // phía client (so sánh text, đúng ngữ nghĩa `data->>field` của adapter Supabase).
+>>>>>>> origin/feat/abp-supabase-backend
       const [primary, ...rest] = filters;
       const query = new URLSearchParams({ collection });
       if (primary) {
         query.set('field', primary.field);
         query.set('value', filterText(primary.value));
       }
+<<<<<<< HEAD
       // Nhiều where(): KHÔNG limit server-side (maxResultCount có thể cắt mất kết quả trước khi
       // lọc client) — limit áp bằng .slice() SAU khi lọc xong.
       if (limitCount !== undefined && rest.length === 0) query.set('maxResultCount', String(limitCount));
@@ -223,6 +269,13 @@ export function createAbpApiAdapter(baseUrl: string = '', opts?: AbpApiAdapterOp
           rest.every((f) => String((dto.data as DocData | undefined)?.[f.field]) === filterText(f.value)),
         );
         if (limitCount !== undefined) items = items.slice(0, limitCount);
+=======
+      if (limitCount !== undefined) query.set('maxResultCount', String(limitCount));
+      const body = await requestJson<{ items?: CloudDocumentDto[] }>(`/api/app/cloud-document?${query.toString()}`);
+      let items = body.items ?? [];
+      if (rest.length > 0) {
+        items = items.filter((dto) => rest.every((f) => String((dto.data as DocData | undefined)?.[f.field]) === filterText(f.value)));
+>>>>>>> origin/feat/abp-supabase-backend
       }
       return items.map(toSnapshot);
     },
@@ -245,6 +298,7 @@ export function createAbpApiAdapter(baseUrl: string = '', opts?: AbpApiAdapterOp
     },
   });
 
+<<<<<<< HEAD
   /** getDoc dùng chung parseJson: 404 → null; 200-but-HTML → lỗi sạch thay vì SyntaxError. */
   const getDocImpl = async (collection: string, id: string): Promise<DocSnapshotLike | null> => {
     const path = docPath(collection, id);
@@ -261,20 +315,39 @@ export function createAbpApiAdapter(baseUrl: string = '', opts?: AbpApiAdapterOp
 
     setDoc: async (collection, id, data, opts) => {
       // merge do backend xử lý qua PUT body {data, merge} — không cần đọc-gộp-ghi phía client.
+=======
+  return {
+    collection: (name) => makeQuery(name, []),
+
+    getDoc: async (collection, id) => {
+      const path = docPath(collection, id);
+      const res = await fetch(`${baseUrl}${path}`, { credentials: 'include' });
+      if (res.status === 404) return null; // GetAsync không thấy doc → null (khớp snap.exists() = false)
+      if (!res.ok) throw new Error(`ABP API GET ${path} → HTTP ${res.status}`);
+      return toSnapshot((await res.json()) as CloudDocumentDto);
+    },
+
+    setDoc: async (collection, id, data, opts) => {
+      // merge do backend xử lý qua PUT body {data, merge} — không cần đọc-gộp-ghi như adapter Supabase.
+>>>>>>> origin/feat/abp-supabase-backend
       await putDoc(collection, id, data, opts?.merge === true);
     },
 
     updateDoc: async (collection, id, fields) => {
+<<<<<<< HEAD
       // Đọc trước (khớp ngữ nghĩa updateDoc của Firestore): doc không tồn tại → throw rõ ràng,
       // không upsert lặng lẽ.
       const existing = await getDocImpl(collection, id);
       if (existing === null) {
         throw new Error(`updateDoc: document ${collection}/${id} không tồn tại`);
       }
+=======
+>>>>>>> origin/feat/abp-supabase-backend
       await putDoc(collection, id, fields, true);
     },
 
     writeBatch: (): WriteBatchLike => {
+<<<<<<< HEAD
       // Hàng đợi THUNK (chưa chạy): set() KHÔNG gọi HTTP — commit() mới thực thi concurrency 5.
       const thunks: Array<() => Promise<void>> = [];
       return {
@@ -284,6 +357,15 @@ export function createAbpApiAdapter(baseUrl: string = '', opts?: AbpApiAdapterOp
         commit: async () => {
           const queue = thunks.splice(0); // commit xong rỗng → commit() lần 2 không ghi trùng
           await runBounded(queue, BATCH_CONCURRENCY);
+=======
+      const ops: Array<Promise<void>> = [];
+      return {
+        set: (collection, id, data, opts) => {
+          ops.push(putDoc(collection, id, data, opts?.merge === true));
+        },
+        commit: async () => {
+          await Promise.all(ops);
+>>>>>>> origin/feat/abp-supabase-backend
         },
       };
     },

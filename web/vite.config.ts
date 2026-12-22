@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   // Đọc web/.env qua loadEnv — VITE_API_BASE_URL là target của dev-proxy tới backend ABP.
   const env = loadEnv(mode, process.cwd());
   const apiTarget = env.VITE_API_BASE_URL || 'http://127.0.0.1:5000';
+<<<<<<< HEAD
   const apiProxy = {
     '/api': { target: apiTarget, changeOrigin: true, ws: true },
     '/Abp': { target: apiTarget, changeOrigin: true, ws: true },
@@ -15,6 +16,8 @@ export default defineConfig(({ mode }) => {
     '/signalr-hubs': { target: apiTarget, changeOrigin: true, ws: true },
     '/connect': { target: apiTarget, changeOrigin: true, ws: true },
   };
+=======
+>>>>>>> origin/feat/abp-supabase-backend
 
   return {
     plugins: [
@@ -51,12 +54,16 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,woff2,png,svg,webmanifest,txt}'],
           navigateFallback: '/index.html',
+<<<<<<< HEAD
           // API/hub ABP không được SW chặn bằng fallback index.html (proxy về backend thật).
           navigateFallbackDenylist: [/^\/(api|Abp|Account|signalr-hubs|swagger|connect)\//],
+=======
+>>>>>>> origin/feat/abp-supabase-backend
           cleanupOutdatedCaches: true,
         },
       }),
     ],
+<<<<<<< HEAD
     // Dev & preview proxy: SPA gọi SAME-ORIGIN tới backend ABP khi cần; allowedHosts: true cho AI Studio / reverse-proxy.
     server: {
       allowedHosts: true,
@@ -65,6 +72,16 @@ export default defineConfig(({ mode }) => {
     preview: {
       allowedHosts: true,
       proxy: apiProxy,
+=======
+    // Dev proxy: SPA gọi SAME-ORIGIN tới backend ABP → cookie ABP Identity chảy thẳng, không cần CORS.
+    server: {
+      proxy: {
+        '/api': { target: apiTarget, changeOrigin: true, ws: true },
+        '/Abp': { target: apiTarget, changeOrigin: true, ws: true },
+        '/Account': { target: apiTarget, changeOrigin: true, ws: true },
+        '/signalr-hubs': { target: apiTarget, changeOrigin: true, ws: true },
+      },
+>>>>>>> origin/feat/abp-supabase-backend
     },
     build: { target: 'es2022' },
     test: {
